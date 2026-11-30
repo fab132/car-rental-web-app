@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 198 tests (36 API, 38 workflow screens, 15 customer status page, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 205 tests (36 API, 38 workflow screens, 22 customer status page, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -17,7 +17,7 @@ This web application replaces those notes with one shared status per rental. The
 | Member | Milestone 1 | Milestone 2 | Milestone 3 | Milestone 4 |
 |---|---|---|---|---|
 | Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections | Sign-in with Pocket ID passkeys and passwords, JWT, roles and permissions on every screen and API route, CSRF, failed-sign-in limit, security headers, status page with last name, OpenAPI contract file and tests, diagrams, GitHub Actions, Railway configuration, README |
-| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | Passkey sign-in fix: an identity without a confirmed verified email is now refused (test added), README corrections |
+| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | Passkey sign-in fix: an identity without a confirmed verified email is now refused (test added), README corrections; attempt limit on the customer status page (5 failed lookups per rental number or last name in 15 minutes, 7 tests) |
 
 The project is a two-person team, so the template's four suggested roles are shared between us rather than split further. Both of us reviewed every workflow, sketch and decision together — the table records who drove each part, not who understands it.
 
@@ -66,6 +66,7 @@ The project is a two-person team, so the template's four suggested roles are sha
 | 2 | Nina | Submit both | — | The number and the last name are checked together (rule 9) |
 | 3 · success | Nina | Read the status | — | Car, plate and status; when *Ready*, told to go to the pickup area |
 | 2a · alternative | Nina | Submit a wrong rental number or last name | — | "No rental matches this rental number and last name. Check your confirmation."; input kept for correction |
+| 2b · alternative | Nina | Submit a wrong pair for the sixth time within 15 minutes | — | "Too many attempts with this rental number or last name. Wait 15 minutes and try again, or ask at the service desk."; no status shown, even for the right pair |
 
 **Exception worth discussing:** the "no car free in this category" case. We show free cars from other categories instead of an empty list, but it is open whether Marco may simply book across categories at the same price, or whether that needs a supervisor's approval. See the open questions in section 3.
 
@@ -332,7 +333,7 @@ The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed int
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (198 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
+| Tests, in a second terminal with the environment activated | `pytest` (205 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -423,7 +424,7 @@ Open `http://localhost:8000/docs`, select **Authorize** and sign in with the `ad
 
 6. **Not found — 404.** `GET /rentals/{rental_number}` → Try it out → `rental_number: R-999` → Execute. Expect `404`.
 
-7. **Run tests.** In the terminal: `pytest` — all tests should pass (198 on 30.11).
+7. **Run tests.** In the terminal: `pytest` — all tests should pass (205 on 30.11).
 
 Checked on 9 November 2026 on a freshly seeded database, by sending the demo requests with `curl` and reading the stored rentals back through the API. All 63 tests passed the same day.
 
@@ -610,6 +611,7 @@ To try it locally: start Pocket ID with [`docker-compose.pocketid.yml`](docker-c
 | Forged form | Marco posts *Hand over* without, with a wrong, or with another user's CSRF token | `403`, nothing changed | Passes |
 | Bad token | Malformed, expired, signed with another key, for a deleted account, wrong `typ`, no `nbf` or not yet valid | `401` | Passes |
 | Guessing passwords | 5 wrong passwords for `marco`, then the right one on the page and on `/auth/token` | `429`, no cookie, `Retry-After: 60`; other usernames unaffected; count reset after a successful sign-in | Passes ([`tests/test_hardening.py`](tests/test_hardening.py)) |
+| Guessing on the status page | 5 wrong last names for `R-104`, or 5 rental numbers tried with `Keller`, then the right pair | `429` "Too many attempts", no rental details, even for the right pair; other rentals unaffected; open again after 15 minutes | Passes ([`tests/test_status_page.py`](tests/test_status_page.py)) |
 | Passkey | Pocket ID confirms an email with / without a CityCar account, or reports an error | signed in as that role / `403` / message, no cookie | Passes, with Pocket ID replaced by a stand-in in the tests |
 
 Also checked by hand against a running server (30.11): visitor redirect, `401` without token, Luca allowed on `/queue` and denied on `/new-rental`, *Mark ready* rejected without CSRF token and accepted with it, Marco's token reads rentals but `POST /cars` is `403`, no password in the log. The passkey flow against a real Pocket ID instance has **not** been checked yet.
@@ -622,7 +624,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - The sign-in form itself carries no CSRF token; a forged sign-in could only sign someone into an account the attacker already knows the password for.
 - The passkey sign-in is tested automatically with a stand-in for Pocket ID and was checked by hand against the live Pocket ID on Railway (30.11). The local [`docker-compose.pocketid.yml`](docker-compose.pocketid.yml) has not been run.
 - Passkey-only staff cannot get an API token; the API uses password accounts.
-- The customer status page needs the rental number and the last name (rule 9). Someone who knows a customer's last name could still try rental numbers one after another; there is no attempt limit on this page. It shows only the car and dates, never the licence.
+- The customer status page needs the rental number and the last name (rule 9). Failed lookups are limited: after 5 within 15 minutes for the same rental number or the same last name, that number or name is refused for the rest of the window ([`app/routers/views.py`](app/routers/views.py)). The count is kept per number and per name, not per visitor, because behind Railway's proxy the visitor's IP address is not reliable. So someone who varies both the number and the name is not slowed down, though each wrong pair is still just a guess; and someone who knows a customer's name or number can block that customer's lookups for 15 minutes (the desk can still tell them the status). Like the sign-in limit, the counts are kept in memory. The page shows only the car and dates, never the licence.
 - Pickup dates in the past are accepted. The example data and the API tests use past dates, so a rule needs a decision on how to keep them.
 - A real name change or a different spelling is rejected on the New rental screen until the customer record is corrected with `PUT /customers/{customer_id}` (rule 8). Marco has no screen for that yet.
 
