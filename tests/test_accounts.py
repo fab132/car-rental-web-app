@@ -35,7 +35,8 @@ def test_password_is_stored_only_as_hash(accounts):
 
 def test_email_is_matched_without_case(accounts):
     accounts.create("pia", "yard", "Pia@CityCar.test", None)
-    assert accounts.principal_for_identity({"email": "pia@citycar.TEST"}).username == "pia"
+    claims = {"email": "pia@citycar.TEST", "email_verified": True}
+    assert accounts.principal_for_identity(claims).username == "pia"
 
 
 @pytest.mark.parametrize("username, role, email, password, message", [
