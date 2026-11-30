@@ -274,34 +274,43 @@ def rental_created(
 
 # ---- customer status — Nina checks her rental ----
 
+# Decision of the 16.11 coaching: the rental number alone is sequential and
+# easy to guess, so the status needs the customer's last name as well. The
+# lookup is a POST, so neither value ends up in the address bar or the history.
+STATUS_NOT_FOUND = ("No rental matches this rental number and last name. "
+                    "Check your confirmation.")
+
+
 @router.get("/status", response_class=HTMLResponse)
 def status_form(request: Request):
     return _render(request, "status.html", {})
 
 
-@router.post("/status")
-def status_post(request: Request, rental_number: str = Form("")):
-    if not rental_number.strip():
-        return _render(request, "status.html", {
-            "error": "Enter the rental number from your confirmation."})
-    return RedirectResponse(f"/status/{quote(rental_number.strip().upper())}", status_code=303)
-
-
 @router.get("/status/{rental_number}", response_class=HTMLResponse)
-def status_result(
-    rental_number: str,
+def status_form_prefilled(rental_number: str, request: Request):
+    """Link from the confirmation: the number is filled in, the status is not shown."""
+    return _render(request, "status.html", {"rental_number": rental_number.strip().upper()[:20]})
+
+
+@router.post("/status", response_class=HTMLResponse)
+def status_post(
     request: Request,
+    rental_number: str = Form(""),
+    last_name: str = Form(""),
     car_svc: CarService = Depends(get_car_service),
     rental_svc: RentalService = Depends(get_rental_service),
 ):
-    try:
-        rental = rental_svc.get(rental_number)
-    except NotFoundError:
+    form = {"rental_number": rental_number.strip().upper(), "last_name": last_name.strip()}
+    if not form["rental_number"]:
         return _render(request, "status.html", {
-            "error": f"Rental number {rental_number} not found. Check your confirmation.",
-            "rental_number": rental_number,
-        })
+            **form, "error_field": "rental_number",
+            "error": "Enter the rental number from your confirmation."})
+    if not form["last_name"]:
+        return _render(request, "status.html", {
+            **form, "error_field": "last_name", "error": "Enter your last name."})
+    rental = rental_svc.find_for_customer(form["rental_number"], form["last_name"])
+    if rental is None:
+        return _render(request, "status.html", {**form, "error": STATUS_NOT_FOUND})
     return _render(request, "status_result.html", {
-        "rental": rental,
-        "car": car_svc.get(rental.car_id),
+        **form, "rental": rental, "car": car_svc.get(rental.car_id),
     })

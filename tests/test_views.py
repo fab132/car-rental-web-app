@@ -149,16 +149,7 @@ def test_unknown_category_shows_form_error(client):
 
 # ---- customer status ----
 
-def test_status_lookup_redirects_to_result(client):
-    response = client.post("/status", data={"rental_number": " r-104 "})
-    assert response.url.path == "/status/R-104"
-    assert "Your car is waiting at the pickup area" in response.text
-
-
-def test_unknown_status_shows_error(client):
-    response = client.get("/status/R-999")
-    assert response.status_code == 200
-    assert "Rental number R-999 not found" in response.text
+# The status lookup itself is tested in test_status_page.py.
 
 
 # ---- empty required fields: a message on the form, never the raw JSON 422 ----
@@ -189,12 +180,6 @@ def test_new_rental_with_missing_dates_shows_form_error(client):
     assert "Fill in: Pickup date, Return date." in response.text
 
 
-def test_empty_status_lookup_shows_message(anon):
-    response = anon.post("/status", data={"rental_number": " "})
-    assert response.status_code == 200
-    assert "Enter the rental number from your confirmation." in response.text
-
-
 def test_empty_login_shows_message(anon):
     response = anon.post("/login", data={})
     assert response.status_code == 400
@@ -210,6 +195,6 @@ def test_public_pages_have_a_description(anon, path):
     assert 'name="robots"' not in page
 
 
-@pytest.mark.parametrize("path", ["/overview", "/queue", "/new-rental", "/status/R-104"])
+@pytest.mark.parametrize("path", ["/overview", "/queue", "/new-rental"])
 def test_staff_and_personal_pages_are_not_indexed(client, path):
     assert '<meta name="robots" content="noindex">' in client.get(path).text

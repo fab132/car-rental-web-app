@@ -27,7 +27,11 @@
 </dl>
 
 {% if rental.status != "handed_over" %}
-<a class="btn btn-cc-ghost w-100 mt-2" href="/status/{{ rental.rental_number }}">Refresh status</a>
+<form method="post" action="/status">
+  <input type="hidden" name="rental_number" value="{{ rental.rental_number }}">
+  <input type="hidden" name="last_name" value="{{ last_name }}">
+  <button type="submit" class="btn btn-cc-ghost w-100 mt-2">Refresh status</button>
+</form>
 {% endif %}
 <a class="btn btn-cc-ghost w-100 mt-2" href="/status">Check a different rental</a>
 {% endblock %}
