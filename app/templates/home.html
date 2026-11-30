@@ -2,25 +2,49 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 <h1>CityCar Rental</h1>
+{% if user %}
 <p class="text-muted-cc mb-4">Staff dashboard — choose a task below.</p>
 <div class="row g-3">
+  {% if user.can("rentals:create") %}
   <div class="col-md-4">
     <a class="hub-card" href="/new-rental">
       <h2>New rental</h2>
       <p class="text-muted-cc mb-0">Register a customer and pick a free car.</p>
     </a>
   </div>
+  {% endif %}
+  {% if user.can("rentals:handover") %}
   <div class="col-md-4">
     <a class="hub-card" href="/overview">
       <h2>Overview</h2>
       <p class="text-muted-cc mb-0">See all rentals and hand over keys.</p>
     </a>
   </div>
+  {% endif %}
+  {% if user.can("rentals:prepare") %}
   <div class="col-md-4">
     <a class="hub-card" href="/queue">
       <h2>Yard queue</h2>
       <p class="text-muted-cc mb-0">Cars waiting to be fetched, earliest first.</p>
     </a>
   </div>
+  {% endif %}
 </div>
+{% else %}
+<p class="text-muted-cc mb-4">Is your rental car ready? Check it with the rental number from your confirmation.</p>
+<div class="row g-3">
+  <div class="col-md-6">
+    <a class="hub-card" href="/status">
+      <h2>Check rental status</h2>
+      <p class="text-muted-cc mb-0">For customers — no account needed.</p>
+    </a>
+  </div>
+  <div class="col-md-6">
+    <a class="hub-card" href="/login">
+      <h2>Staff sign in</h2>
+      <p class="text-muted-cc mb-0">Service desk and yard staff.</p>
+    </a>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

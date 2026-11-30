@@ -21,6 +21,11 @@ a{color:var(--cc-navy-2);}
 .cc-tabs a{color:#C9D3E6; text-decoration:none; padding:.55rem .8rem; border-bottom:3px solid transparent; font-weight:500;}
 .cc-tabs a:hover{color:#fff;}
 .cc-tabs a[aria-current="page"]{color:#fff; font-weight:700; border-bottom-color:var(--cc-yellow);}
+.cc-account{display:flex; align-items:center; gap:.5rem;}
+.cc-account-name{color:#C9D3E6; font-size:.9rem;}
+.cc-bar .btn-cc-ghost{color:#fff; border-color:#C9D3E6;}
+.cc-divider{display:flex; align-items:center; gap:.75rem; color:#6B7690; margin:1.25rem 0;}
+.cc-divider::before,.cc-divider::after{content:""; flex:1; border-top:1px solid #D5DBE7;}
 /* layout */
 .cc-main{max-width:1024px; margin:0 auto; padding:1.75rem 1rem 2rem;}
 .cc-narrow{max-width:560px;}

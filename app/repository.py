@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.orm_models import CarRow, CustomerRow, RentalRow
+from app.orm_models import CarRow, CustomerRow, RentalRow, UserRow
 
 
 def _row_to_dict(row) -> dict[str, Any]:
@@ -135,3 +135,26 @@ class RentalRepository:
         self.session.delete(row)
         self.session.flush()
         return True
+
+
+class UserRepository:
+    """Staff accounts. Read by username or email; created by scripts/create_user.py."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def get(self, username: str) -> dict[str, Any] | None:
+        row = self.session.get(UserRow, username)
+        return _row_to_dict(row) if row else None
+
+    def get_by_email(self, email: str) -> dict[str, Any] | None:
+        row = self.session.execute(
+            select(UserRow).where(UserRow.email == email.lower())
+        ).scalar_one_or_none()
+        return _row_to_dict(row) if row else None
+
+    def add(self, record: dict[str, Any]) -> dict[str, Any]:
+        row = UserRow(**record)
+        self.session.add(row)
+        self.session.flush()
+        return _row_to_dict(row)

@@ -1,0 +1,28 @@
+# Local Pocket ID for passkey sign-in (optional; password sign-in works without it).
+#
+#   docker compose -f docker-compose.pocketid.yml up -d
+#   open http://localhost:1411/setup   -> create the Pocket ID admin and a passkey
+#
+# Then in Pocket ID: OIDC Clients -> Add client
+#   callback URL: http://localhost:8000/auth/callback
+# and copy the client ID and secret into .env (POCKETID_CLIENT_ID / _SECRET).
+# Each staff member's Pocket ID email must match a CityCar account
+# (scripts/create_user.py --email ...).
+#
+# Use http://localhost (not 127.0.0.1) for both the app and Pocket ID:
+# passkeys are bound to the host name.
+#
+# NOT YET VERIFIED by the team: check the variable names against the Pocket ID
+# docs (https://pocket-id.org/docs) for the image version you pull, then pin
+# that version instead of "latest".
+services:
+  pocket-id:
+    image: ghcr.io/pocket-id/pocket-id:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1411:1411"
+    environment:
+      APP_URL: http://localhost:1411
+      TRUST_PROXY: "false"
+    volumes:
+      - ./data/pocket-id:/app/data

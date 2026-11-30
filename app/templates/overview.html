@@ -30,6 +30,7 @@
         <span class="cc-status {{ sc[r.status] }}">{{ sl[r.status] }}</span>
         {% if r.status == "ready" %}
         <form method="post" action="/overview/{{ r.rental_number }}/handover">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit" class="btn btn-cc btn-sm">Hand over</button>
         </form>
         {% endif %}

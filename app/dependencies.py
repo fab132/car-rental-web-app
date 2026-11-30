@@ -12,7 +12,9 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.repository import CarRepository, CustomerRepository, RentalRepository
+from app.accounts import AccountService
+from app.repository import (CarRepository, CustomerRepository, RentalRepository,
+                            UserRepository)
 from app.services import CarService, CustomerService, RentalService
 
 
@@ -60,3 +62,7 @@ def get_rental_service(
     customers: CustomerRepository = Depends(get_customer_repo),
 ) -> RentalService:
     return RentalService(rentals, cars, customers)
+
+
+def get_account_service(session: Session = Depends(get_session)) -> AccountService:
+    return AccountService(UserRepository(session))

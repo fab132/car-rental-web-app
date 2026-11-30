@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}
+<div class="cc-panel cc-narrow">
+  <h1>Not allowed</h1>
+  <div class="cc-error my-3" role="alert">{{ message }}</div>
+  <p class="text-muted-cc">You are not allowed to do this. Nothing was changed.</p>
+  <a class="btn btn-cc" href="/">Back to the start page</a>
+</div>
+{% endblock %}

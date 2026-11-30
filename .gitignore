@@ -68,3 +68,6 @@ desktop.ini
 
 # Working data written by the app (seeded from data/examples/)
 data/store/
+
+# Local Pocket ID data (passkeys, users) from docker-compose.pocketid.yml
+data/pocket-id/
