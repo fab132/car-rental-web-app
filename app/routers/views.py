@@ -125,6 +125,42 @@ def handover(rental_number: str, rental_svc: RentalService = Depends(get_rental_
     return _redirect("/overview", note=f"{rental_number.upper()} handed over")
 
 
+# ---- cancel — Marco cancels before pickup (rule 10) ----
+
+@router.get("/overview/{rental_number}/cancel", response_class=HTMLResponse,
+            dependencies=[Depends(require_page("rentals:cancel"))])
+def cancel_confirm(
+    rental_number: str,
+    request: Request,
+    car_svc: CarService = Depends(get_car_service),
+    customer_svc: CustomerService = Depends(get_customer_service),
+    rental_svc: RentalService = Depends(get_rental_service),
+):
+    """Ask before cancelling: there is no undo."""
+    try:
+        rental = rental_svc.get(rental_number)
+    except NotFoundError as exc:
+        return _redirect("/overview", error=exc.message)
+    if rental.status not in ("requested", "ready"):
+        return _redirect("/overview", error=f"Rental {rental.rental_number} cannot be cancelled.")
+    return _render(request, "cancel_rental.html", {
+        "rental": rental,
+        "car": car_svc.get(rental.car_id),
+        "customer": customer_svc.get(rental.customer_id),
+        "active": "overview",
+    })
+
+
+@router.post("/overview/{rental_number}/cancel",
+            dependencies=[Depends(require_form("rentals:cancel"))])
+def cancel(rental_number: str, rental_svc: RentalService = Depends(get_rental_service)):
+    try:
+        rental = rental_svc.cancel(rental_number)
+    except (ConflictError, NotFoundError) as exc:
+        return _redirect("/overview", error=exc.message)
+    return _redirect("/overview", note=f"{rental.rental_number} cancelled; the car is free again")
+
+
 # ---- yard queue — Luca fetches cars ----
 
 @router.get("/queue", response_class=HTMLResponse,

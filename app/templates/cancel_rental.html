@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Cancel {{ rental.rental_number }}{% endblock %}
+{% block content %}
+<div class="cc-panel cc-narrow">
+  <h1>Cancel rental {{ rental.rental_number }}?</h1>
+  <p class="text-muted-cc">The customer sees "Cancelled" on the status page, and the car is free for other rentals in this period. This cannot be undone.</p>
+
+  <dl class="cc-facts">
+    <dt>Customer</dt>
+    <dd>{{ customer.name }}</dd>
+    <dt>Car</dt>
+    <dd>{{ car.make }} {{ car.model }} <span class="cc-plate">{{ car.plate }}</span></dd>
+    <dt>Pickup</dt>
+    <dd>{{ rental.pickup_date | fmtdate }}, {{ rental.pickup_time }}</dd>
+    <dt>Return</dt>
+    <dd>{{ rental.return_date | fmtdate }}</dd>
+  </dl>
+
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="/overview/{{ rental.rental_number }}/cancel">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn btn-danger">Yes, cancel rental</button>
+    </form>
+    <a class="btn btn-cc-ghost" href="/overview">Keep rental</a>
+  </div>
+</div>
+{% endblock %}

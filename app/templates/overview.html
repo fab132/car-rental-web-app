@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Overview{% endblock %}
 {% block content %}
-{% set sc = {"requested": "s-requested", "ready": "s-ready", "handed_over": "s-handed"} %}
-{% set sl = {"requested": "Requested", "ready": "Ready", "handed_over": "Handed over"} %}
+{% set sc = {"requested": "s-requested", "ready": "s-ready", "handed_over": "s-handed", "cancelled": "s-cancelled"} %}
+{% set sl = {"requested": "Requested", "ready": "Ready", "handed_over": "Handed over", "cancelled": "Cancelled"} %}
 
 <h1>All rentals</h1>
-<p class="text-muted-cc">Sorted by pickup date and time. Use the Hand over button when handing keys to a customer.</p>
+<p class="text-muted-cc">Sorted by pickup date and time. Use the Hand over button when handing keys to a customer, and Cancel when a customer cancels before pickup.</p>
 
 {% if note %}
 <div class="cc-note my-3" role="status">{{ note }}</div>
@@ -33,6 +33,9 @@
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit" class="btn btn-cc btn-sm">Hand over</button>
         </form>
+        {% endif %}
+        {% if r.status in ("requested", "ready") and user and user.can("rentals:cancel") %}
+        <a class="btn btn-cc-ghost btn-sm" href="/overview/{{ r.rental_number }}/cancel">Cancel</a>
         {% endif %}
       </span>
     </div>

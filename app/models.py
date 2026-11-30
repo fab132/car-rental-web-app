@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Category = Literal["compact", "suv", "estate"]
-RentalStatus = Literal["requested", "ready", "handed_over"]
+RentalStatus = Literal["requested", "ready", "handed_over", "cancelled"]
 
 
 class StrictModel(BaseModel):

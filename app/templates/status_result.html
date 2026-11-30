@@ -1,12 +1,13 @@
 {% extends "base_phone.html" %}
 {% block title %}{{ rental.rental_number }}{% endblock %}
 {% block content %}
-{% set customer_sc = {"requested": "s-prepared", "ready": "s-ready", "handed_over": "s-handed"} %}
-{% set customer_label = {"requested": "Being prepared", "ready": "Ready", "handed_over": "Handed over"} %}
+{% set customer_sc = {"requested": "s-prepared", "ready": "s-ready", "handed_over": "s-handed", "cancelled": "s-cancelled"} %}
+{% set customer_label = {"requested": "Being prepared", "ready": "Ready", "handed_over": "Handed over", "cancelled": "Cancelled"} %}
 {% set customer_msg = {
   "requested": "We are bringing your car to the pickup area.",
   "ready": "Your car is waiting at the pickup area. Show your rental number at the desk.",
-  "handed_over": "Your rental is complete. Thank you for choosing CityCar."
+  "handed_over": "Your rental is complete. Thank you for choosing CityCar.",
+  "cancelled": "This rental was cancelled. If you did not expect this, please ask at the service desk."
 } %}
 
 <h1>Rental {{ rental.rental_number }}</h1>
@@ -26,7 +27,7 @@
   <dd>{{ rental.return_date | fmtdate }}</dd>
 </dl>
 
-{% if rental.status != "handed_over" %}
+{% if rental.status not in ("handed_over", "cancelled") %}
 <form method="post" action="/status">
   <input type="hidden" name="rental_number" value="{{ rental.rental_number }}">
   <input type="hidden" name="last_name" value="{{ last_name }}">

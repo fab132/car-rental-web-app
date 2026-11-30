@@ -25,12 +25,15 @@ def same_name(a: str, b: str) -> bool:
 
 # Allowed status changes. Forward along the workflow, plus ready -> requested
 # so a car marked ready by mistake can go back into the yard queue.
-# A handed-over rental is final in version 1.
+# A rental can be cancelled until the keys are handed over (rule 10).
+# Handed-over and cancelled rentals are final.
 ALLOWED_STATUS_CHANGES = {
-    "requested": {"requested", "ready"},
-    "ready": {"ready", "requested", "handed_over"},
+    "requested": {"requested", "ready", "cancelled"},
+    "ready": {"ready", "requested", "handed_over", "cancelled"},
     "handed_over": {"handed_over"},
+    "cancelled": {"cancelled"},
 }
+FINAL_STATUSES = {"handed_over": "is handed over", "cancelled": "is cancelled"}
 
 
 class CarService:
@@ -167,6 +170,8 @@ class RentalService:
         for r in self.rentals.all():
             if r["car_id"] != car_id or r["rental_number"] == ignore:
                 continue
+            if r["status"] == "cancelled":
+                continue  # rule 10: a cancelled rental frees its car
             if periods_overlap(start, end, date.fromisoformat(r["pickup_date"]),
                                date.fromisoformat(r["return_date"])):
                 return r["rental_number"]
@@ -228,8 +233,9 @@ class RentalService:
 
     def update(self, rental_number: str, data: RentalUpdate) -> Rental:
         current = self.get(rental_number)
-        if current.status == "handed_over":
-            raise ConflictError(f"Rental {current.rental_number} is handed over and cannot change")
+        if current.status in FINAL_STATUSES:
+            raise ConflictError(f"Rental {current.rental_number} "
+                                f"{FINAL_STATUSES[current.status]} and cannot change")
         if data.status not in ALLOWED_STATUS_CHANGES[current.status]:
             # Rule 6: only a ready rental can be handed over.
             raise ConflictError(
@@ -238,6 +244,17 @@ class RentalService:
         self._check_references(data)
         self._check_car_free(data, ignore=current.rental_number)
         record = {"rental_number": current.rental_number, **data.model_dump(mode="json")}
+        return Rental(**self.rentals.replace(current.rental_number, record))
+
+    def cancel(self, rental_number: str) -> Rental:
+        """Rule 10: Marco cancels a rental that has not been handed over yet.
+        The rental is kept with status cancelled, so its number stays taken
+        and the customer still sees what happened; its car is free again."""
+        current = self.get(rental_number)
+        if current.status in FINAL_STATUSES:
+            raise ConflictError(f"Rental {current.rental_number} "
+                                f"{FINAL_STATUSES[current.status]} and cannot be cancelled")
+        record = {**current.model_dump(mode="json"), "status": "cancelled"}
         return Rental(**self.rentals.replace(current.rental_number, record))
 
     def delete(self, rental_number: str) -> None:
