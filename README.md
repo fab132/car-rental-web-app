@@ -225,7 +225,7 @@ Form posts answer with a `303` redirect to the updated page (post/redirect/get),
 | Connected | Create rental, mark ready and hand over save to SQLite; the status page reads the saved rental |
 | Simulated | Nothing in the running application. The clickable prototype in [`docs/prototype/`](docs/prototype/) remains a design artefact and saves nothing |
 | Incomplete | No page links to Nina's status page, so she has to open `/status` directly, although the design reaches it from her confirmation. Marco has no customer search. Undoing a wrong *Ready* (`ready -> requested`) is only possible through the API |
-| Planned | Deployment on Railway; customer status lookup with the last name (waiting for the coaching decision) |
+| Planned | Deployment on Railway (prepared, see [Deployment on Railway](#deployment-on-railway)); customer status lookup with the last name (waiting for the coaching decision) |
 
 ### Trace one API operation and one interaction
 
@@ -287,6 +287,49 @@ In Codespaces, run the same commands and open port 8000 from the **Ports** tab, 
 **Sample data.** The app stores its data in the SQLite file `data/carrental.db`, created empty on first start; `scripts/seed.py` fills it with the fictional example data, so the JSON files in the repository never change. Without the seed step the app starts with no cars, customers or rentals. To reset, delete `data/carrental.db` and run the seed script again. Set `CARRENTAL_DB_URL` to use another database file. Tests use a fresh in-memory database and never touch `data/carrental.db`.
 
 **Check a saved result.** Read it back with `GET /rentals/{rental_number}` in `/docs` after **Authorize**, or open `data/carrental.db` with a SQLite viewer.
+
+### Deployment on Railway
+
+Local setup stays the reference for the assessment; Railway is the optional public deployment. The plan has two services in one Railway project. **Status: prepared, not yet deployed** — the steps below have not been run on Railway yet; the app's Railway settings were checked locally (see the end of this section).
+
+| Service | Source | Volume | Public address |
+|---|---|---|---|
+| `citycar` (this app) | This GitHub repository; settings in [`railway.json`](railway.json), Python version in [`.python-version`](.python-version) | `/data` (SQLite file) | `https://<citycar>.up.railway.app` |
+| `pocket-id` | Railway's [Pocket ID template](https://railway.com/deploy/pocket-id-passkey-oidc) (Docker image) | its own volume (passkeys, Pocket ID users) | `https://<pocket-id>.up.railway.app` |
+
+**Build and start.** Railway installs [`requirements.txt`](requirements.txt) on Python 3.13 and runs the start command from `railway.json`: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Railway sets `PORT`; the health check calls `/health`. Keep one replica: SQLite allows one writer, and the volume belongs to one instance.
+
+**Variables of the `citycar` service** (Railway → service → Variables; names as in [`.env.example`](.env.example), values never in the repository):
+
+| Variable | Value |
+|---|---|
+| `CARRENTAL_SECRET_KEY` | new random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` — not the local one |
+| `CARRENTAL_DB_URL` | `sqlite:////data/carrental.db` (four slashes: absolute path on the volume) |
+| `CARRENTAL_COOKIE_SECURE` | `true` |
+| `CARRENTAL_PUBLIC_URL` | `https://<citycar>.up.railway.app` |
+| `POCKETID_ISSUER` | `https://<pocket-id>.up.railway.app` |
+| `POCKETID_CLIENT_ID`, `POCKETID_CLIENT_SECRET` | from the OIDC client created in Pocket ID |
+
+**Variables of the `pocket-id` service:** `APP_URL=https://<pocket-id>.up.railway.app`, `TRUST_PROXY=true` (Railway's proxy terminates HTTPS) and a fixed `ENCRYPTION_KEY` (`openssl rand -base64 32`). The encryption key must never change, or Pocket ID can no longer read its data.
+
+**First deployment, in this order**
+
+1. Create the `pocket-id` service from the template, set its variables, generate its domain, open `https://<pocket-id>.up.railway.app/setup` and register the admin passkey.
+2. In Pocket ID: *OIDC Clients → Add*, callback URL `https://<citycar>.up.railway.app/auth/callback`. Add the staff as Pocket ID users with their email addresses. CityCar refuses an identity whose email Pocket ID marks as not verified; if a passkey sign-in ends on *Not allowed*, check that first.
+3. Create the `citycar` service from this repository, add a volume mounted at `/data`, generate its domain and set the variables above. Deploy.
+4. Fill the database once, in the running container (`railway ssh` into the `citycar` service, or the service's shell in the dashboard):
+   ```bash
+   python scripts/seed.py
+   python scripts/create_user.py admin admin --email <admin email in Pocket ID>
+   python scripts/create_user.py marco desk --email <marco's email in Pocket ID>
+   python scripts/create_user.py luca yard --email <luca's email in Pocket ID>
+   ```
+   Use real Pocket ID emails only for the team; customer data stays the fictional example data.
+5. Check the deployment as in the hosting annex (09A, A8): **open** the URL and the pages load; **complete** sign in with a passkey as `luca` and mark a rental ready; **reject** open `/new-rental` as `luca` → *Not allowed*, and call `GET /rentals` without a token → `401`; **retain** redeploy, then the rental is still ready and the accounts still work.
+
+**Checked locally with the Railway settings (30.11):** the app reads `PORT`; the sign-in cookie is sent with `Secure`; the passkey redirect to Pocket ID uses `https://<public URL>/auth/callback` with PKCE (S256); data and accounts survive a restart; without `CARRENTAL_SECRET_KEY` the app refuses to start. All 122 tests pass on Python 3.13 after a fresh `pip install -r requirements.txt`.
+
+**Known limits of this setup.** A copy of the SQLite file is not a backup: download it from the volume before larger changes. The Railway URLs are long and generated; a custom domain is optional.
 
 ### Record what you checked
 

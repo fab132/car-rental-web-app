@@ -1,20 +1,23 @@
 # Local Pocket ID for passkey sign-in (optional; password sign-in works without it).
+# On Railway, Pocket ID runs as its own service instead: see "Deployment on
+# Railway" in the README.
 #
-#   docker compose -f docker-compose.pocketid.yml up -d
-#   open http://localhost:1411/setup   -> create the Pocket ID admin and a passkey
-#
-# Then in Pocket ID: OIDC Clients -> Add client
-#   callback URL: http://localhost:8000/auth/callback
-# and copy the client ID and secret into .env (POCKETID_CLIENT_ID / _SECRET).
-# Each staff member's Pocket ID email must match a CityCar account
-# (scripts/create_user.py --email ...).
+#   1. Set POCKETID_ENCRYPTION_KEY in .env (Docker Compose reads .env from this folder):
+#        openssl rand -base64 32
+#   2. docker compose -f docker-compose.pocketid.yml up -d
+#   3. Open http://localhost:1411/setup -> create the Pocket ID admin and a passkey
+#   4. In Pocket ID: OIDC Clients -> Add client, callback URL
+#        http://localhost:8000/auth/callback
+#      and copy the client ID and secret into .env (POCKETID_CLIENT_ID / _SECRET).
+#   5. Give each staff member a CityCar account with the same email:
+#        python scripts/create_user.py pia yard --email pia@example.com --passkey-only
 #
 # Use http://localhost (not 127.0.0.1) for both the app and Pocket ID:
 # passkeys are bound to the host name.
 #
-# NOT YET VERIFIED by the team: check the variable names against the Pocket ID
-# docs (https://pocket-id.org/docs) for the image version you pull, then pin
-# that version instead of "latest".
+# Variable names follow the Pocket ID v2 docs
+# (https://pocket-id.org/docs/configuration/environment-variables).
+# Not yet run by the team; once it works, pin that version instead of "latest".
 services:
   pocket-id:
     image: ghcr.io/pocket-id/pocket-id:latest
@@ -24,5 +27,7 @@ services:
     environment:
       APP_URL: http://localhost:1411
       TRUST_PROXY: "false"
+      # Encrypts Pocket ID's stored data; must stay the same, or the data cannot be read.
+      ENCRYPTION_KEY: ${POCKETID_ENCRYPTION_KEY:?Set POCKETID_ENCRYPTION_KEY in .env (openssl rand -base64 32)}
     volumes:
       - ./data/pocket-id:/app/data
