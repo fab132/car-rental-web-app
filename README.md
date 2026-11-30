@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 183 tests (36 API, 42 workflow screens, 1 concurrency, 59 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks), run by GitHub Actions on every push. Deployment target: Railway. This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 194 tests (36 API, 38 workflow screens, 15 customer status page, 1 concurrency, 59 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks), run by GitHub Actions on every push. Deployment target: Railway. This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -14,10 +14,10 @@ This web application replaces those notes with one shared status per rental. The
 
 ### Team and responsibilities
 
-| Member | Milestone 1 | Milestone 2 | Milestone 3 |
-|---|---|---|---|
-| Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections |
-| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates |
+| Member | Milestone 1 | Milestone 2 | Milestone 3 | Milestone 4 |
+|---|---|---|---|---|
+| Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections | Sign-in with Pocket ID passkeys and passwords, JWT, roles and permissions on every screen and API route, CSRF, failed-sign-in limit, security headers, status page with last name, OpenAPI contract file and tests, diagrams, GitHub Actions, Railway configuration, README |
+| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | — |
 
 The project is a two-person team, so the template's four suggested roles are shared between us rather than split further. Both of us reviewed every workflow, sketch and decision together — the table records who drove each part, not who understands it.
 
@@ -62,10 +62,10 @@ The project is a two-person team, so the template's four suggested roles are sha
 
 | Step | User / role | Action | Information needed | Expected result or feedback |
 |---|---|---|---|---|
-| 1 | Nina, customer | Open the status page and enter her rental number | Rental number | Hint below the field explains where to find the number |
-| 2 | Nina | Submit the rental number | — | The number is checked against existing rentals |
+| 1 | Nina, customer | Open the status page and enter her rental number and last name | Rental number, last name | Hints below the fields explain where to find them |
+| 2 | Nina | Submit both | — | The number and the last name are checked together (rule 9) |
 | 3 · success | Nina | Read the status | — | Car, plate and status; when *Ready*, told to go to the pickup area |
-| 2a · alternative | Nina | Submit a wrong rental number | — | "Rental number not found, check your confirmation"; input kept for correction |
+| 2a · alternative | Nina | Submit a wrong rental number or last name | — | "No rental matches this rental number and last name. Check your confirmation."; input kept for correction |
 
 **Exception worth discussing:** the "no car free in this category" case. We show free cars from other categories instead of an empty list, but it is open whether Marco may simply book across categories at the same price, or whether that needs a supervisor's approval. See the open questions in section 3.
 
@@ -206,6 +206,7 @@ The example data is a snapshot of the Overview screen on 24 September, after Luc
 6. Only a rental with status `ready` can be marked `handed_over`.
 7. One customer and one car per rental in the first version; no editing or cancelling after submitting.
 8. An existing licence number can only be booked under the name stored for it, ignoring capitals and extra spaces; otherwise no rental is created.
+9. A customer sees a rental's status only with its rental number **and** their last name (decided at the coaching on 16.11). The last name must match the end of the stored name in whole words, ignoring capitals and extra spaces (`Keller` or `Nina Keller`, not `eller`). A wrong number and a wrong name give the same message, so the page does not reveal which rental numbers exist.
 
 **Rule and exception in plain language.** A car may only be rented to one customer at a time, so a car whose rental overlaps the requested dates is not offered. The exception is the category: when nothing in the requested category is free, the app does not refuse the rental — it shows what *is* free elsewhere and lets Marco decide. In the implementation the rule lives in the service layer (`RentalService._check_car_free` in [`app/services.py`](app/services.py)); see "Trace one API operation and one interaction" below.
 
@@ -253,7 +254,7 @@ Following the coaching feedback, the first implementation step was an admin API 
 | New rental (`/new-rental`) | Marco | `POST /new-rental` form: search, then create | `RentalService.available`, then `RentalService.book` | Reuses the customer with the same licence or inserts one, then inserts a `requested` rental, in one transaction |
 | Yard queue (`/queue`, `/queue/{n}`) | Luca | `POST /queue/{n}/ready` | `RentalService.update` | Rental status `requested -> ready` |
 | Overview (`/overview`) | Marco | `POST /overview/{n}/handover` | `RentalService.update` | Rental status `ready -> handed_over` |
-| Status (`/status/{n}`) | Nina | `GET /status/{n}` | `RentalService.get` | Read only |
+| Status (`/status`) | Nina | `POST /status` with rental number and last name; `GET /status/{n}` only fills in the number | `RentalService.find_for_customer` | Read only |
 
 Form posts answer with a `303` redirect to the updated page (post/redirect/get), so a browser refresh does not repeat the action. When a service rejects an action (409 or 404 in the API), the screen shows the message as a banner or form error instead of the API's JSON body; invalid form input is shown next to the form instead of a 422.
 
@@ -331,7 +332,7 @@ The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed int
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (183 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
+| Tests, in a second terminal with the environment activated | `pytest` (194 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -436,11 +437,11 @@ Setup as in "Run the current version", on a freshly seeded database, so the next
 | Rejected operation | Open New rental in two tabs, search the same dates in both, then create the rental with the same car in each | Second tab explains the conflict and offers the free cars; nothing saved | "Car 1 is already rented in this period (rental R-106)"; the 2 other compact cars offered; still 5 rentals and 5 customers |
 | Rejected operation | **New rental:** existing licence `CH 7654321` (Tom Meier) with the name `Anna Muster` → *Create rental*. Checked on its own freshly seeded database | Booking rejected; stored name not shown; values kept; nothing saved | "Licence CH 7654321 is registered to a different name. Check the name and the licence number."; values kept; rental and customer counts unchanged |
 | Rejected operation | **Overview** while R-106 is *Requested*; then a direct `POST /overview/R-106/handover` | No *Hand over* button; the server rejects the direct request | No button; banner "Status cannot change from requested to handed_over"; status stayed `requested` |
-| Customer view | Open `/status/R-106` | Customer-friendly status | "Being prepared", "We are bringing your car to the pickup area." |
+| Customer view | `/status`, rental number `R-106`, last name of the customer | Customer-friendly status | "Being prepared", "We are bringing your car to the pickup area." |
 | Success | **Yard queue:** open R-106 → *Mark ready* | Note; rental leaves the queue; status saved | "R-106 marked ready"; no longer in the queue; status `ready` |
-| Customer view | Refresh `/status/R-106` | Shows the new status | "Ready", "Your car is waiting at the pickup area. Show your rental number at the desk." |
+| Customer view | *Refresh status* on that page | Shows the new status | "Ready", "Your car is waiting at the pickup area. Show your rental number at the desk." |
 | Success | **Overview:** *Hand over* on R-106 | Note; status saved | "R-106 handed over"; status `handed_over` |
-| Error | `/status`, rental number `R-999` | Message; no rental shown | "Rental number R-999 not found. Check your confirmation." |
+| Error | `/status`, rental number `R-999`, or `R-106` with another last name | Same message for both; no rental shown | "No rental matches this rental number and last name. Check your confirmation." |
 | Persistence | Stop and restart the server, then `GET /rentals/R-106` | Rental still stored | `200`, status `handed_over` |
 | Invalid input | A New rental request without the customer name, sent past the browser's check (30.11, [`tests/test_views.py`](tests/test_views.py)) | Message on the form; nothing saved | "Fill in: Customer name."; still 4 rentals. Empty status lookup and empty sign-in also show a message instead of a JSON `422` |
 
@@ -546,7 +547,7 @@ The full contract with request and response schemas is generated by FastAPI at `
 | `POST /rentals` takes `customer_id`, not name and licence | Admin CRUD works on existing customers. Creating the customer together with the rental is done by `RentalService.book`, which the New rental screen uses. |
 | Licence number is unique per customer | Answers the returning-customer question for now: one record per licence, reused across rentals. |
 | A missing car or customer in the request body is 404 | The referenced resource does not exist; the request shape itself is valid, so 422 would mislead. |
-| Rental numbers continue from the highest one (`R-105 -> R-106`) | Keeps the human-readable format from the design. They stay guessable; see the security question in section 3. |
+| Rental numbers continue from the highest one (`R-105 -> R-106`) | Keeps the human-readable format from the design. They stay guessable, so the status page also asks for the last name (rule 9). |
 | Every database transaction starts with `BEGIN IMMEDIATE` ([`app/database.py`](app/database.py)) | Two bookings at the same moment would both read the highest rental number and insert the same one; only the first would be stored and the second would fail. Taking SQLite's write lock at the start of the transaction makes the second booking wait for the first and then get the next number. SQLite allows one writer at a time anyway, so the waiting is short for one rental desk. Verified by [`tests/test_concurrency.py`](tests/test_concurrency.py), which fails without this setting. |
 | Unknown request fields are rejected | Catches typos like `pickupdate` as 422 instead of silently dropping them. |
 | Each test gets a fresh in-memory database seeded from the example data | Tests never touch `data/carrental.db` and never depend on each other's order. |
@@ -609,7 +610,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - The sign-in form itself carries no CSRF token; a forged sign-in could only sign someone into an account the attacker already knows the password for.
 - The passkey sign-in has been tested with a stand-in for Pocket ID, not yet with a running Pocket ID; `docker-compose.pocketid.yml` is not yet verified.
 - Passkey-only staff cannot get an API token; the API uses password accounts.
-- The customer status page needs only the rental number, which is sequential and guessable (open question in section 3). It shows the car and dates, not the customer's name or licence.
+- The customer status page needs the rental number and the last name (rule 9). Someone who knows a customer's last name could still try rental numbers one after another; there is no attempt limit on this page. It shows only the car and dates, never the licence.
 - Pickup dates in the past are accepted. The example data and the API tests use past dates, so a rule needs a decision on how to keep them.
 - A real name change or a different spelling is rejected on the New rental screen until the customer record is corrected with `PUT /customers/{customer_id}` (rule 8). Marco has no screen for that yet.
 
@@ -620,7 +621,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 | Question / decision | Current position | Next step / person |
 |---|---|---|
 | How does Marco handle a returning customer? | **Decided:** the licence number is unique, so one customer record is reused across rentals, including on the New rental screen. A booking whose name does not match the stored licence is rejected (rule 8), so a mistyped licence cannot book under another customer. The screen has no customer search | Ask at the Milestone 3 coaching whether rejecting is the right rule and whether a customer lookup is needed |
-| Can anyone who guesses a rental number see a stranger's rental? | Open and the most important gap we found. Rental numbers are sequential and easy to guess | Discuss requiring the last name alongside the rental number |
+| Can anyone who guesses a rental number see a stranger's rental? | **Decided at the coaching on 16.11:** the status page also asks for the last name (rule 9) | Done |
 | What if Marco picks the wrong car after submitting? | The admin API can correct a rental with `PUT`; Marco's own screen still has no editing in version 1 | Decide whether Marco gets a correction screen |
 | What if the car is damaged or not at its spot? | Out of scope for version 1; Luca tells Marco directly | Revisit when the three workflows are implemented |
 | May Marco book across categories when one is full? | `GET /cars/available` offers free cars from other categories; the API accepts any free car. Whether a price rule applies is open | Ask the lecturer / treat as a business decision |
@@ -637,13 +638,20 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - **Questions:** (1) We reject a booking when the name does not match the stored licence, so a real name change has to go through the API. Is that the right rule, or should Marco be able to confirm or correct the name? (2) Is the rental number alone enough for the customer status page, or should we also require the last name?
 - **Next step:** Fabian and Samson click through the screen checks under "Record what you checked" in a browser before the coaching and record any difference. After the coaching, they record the agreed corrections here and identify the operations that need access protection.
 
+**Outcome of the coaching on 16.11 (Devid Montecchiari)**
+
+- The project is ahead of the timeline.
+- Question (2): the status page should ask for the last name as well as the rental number. **Done:** rule 9, [`tests/test_status_page.py`](tests/test_status_page.py).
+- The deployment platform was discussed briefly. We deploy on Railway; local setup remains the reference for evaluation.
+- Operations that need access protection, identified afterwards: every staff screen and every API route except `POST /auth/token` and `/health`; see the permission column in the endpoint table and [Security and access](#security-and-access).
+
 ### Milestone progress
 
 | Milestone | Available evidence | Status / next step |
 |---|---|---|
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
-| 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Ready for the coaching on 16.11. Screens and error handling done; frontend approach, tools, a traced interaction and recorded success and error checks documented in section 2. After coaching: record integration corrections and identify the operations that need access protection. |
+| 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Complete. Coaching 16.11: ahead of the timeline; status page to ask for the last name as well (done, rule 9); deployment platform discussed briefly. Operations needing access protection identified and protected in Milestone 4. |
 | 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railway.json`](railway.json)) and [deployment steps](#deployment-on-railway) | In progress for the coaching on 7.12. Next: deploy on Railway and verify Pocket ID end to end, record the coaching outcome of 16.11, record the presentation |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.

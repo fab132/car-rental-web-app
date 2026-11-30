@@ -111,6 +111,15 @@ class CustomerService:
         self.customers.delete(customer_id)
 
 
+def _words(text: str) -> list[str]:
+    return text.casefold().split()
+
+
+def _ends_with_words(full_name: str, last_name: str) -> bool:
+    wanted = _words(last_name)
+    return bool(wanted) and _words(full_name)[-len(wanted):] == wanted
+
+
 class RentalService:
     def __init__(self, rentals: RentalRepository, cars: CarRepository, customers: CustomerRepository):
         self.rentals = rentals
@@ -129,6 +138,20 @@ class RentalService:
         record = self.rentals.get(rental_number.upper())
         if record is None:
             raise NotFoundError(f"Rental {rental_number} not found")
+        return Rental(**record)
+
+    def find_for_customer(self, rental_number: str, last_name: str) -> Rental | None:
+        """Rule 9: a customer sees a rental only with its number and their last
+        name. The last name must equal the end of the stored name (whole words,
+        ignoring capitals and extra spaces), so "Keller" and "Nina Keller" match
+        "Nina Keller" but "eller" or "Nina" do not. None if either is wrong, so
+        the page cannot tell which one was wrong."""
+        record = self.rentals.get(rental_number.strip().upper())
+        if record is None:
+            return None
+        customer = self.customers.get(record["customer_id"])
+        if customer is None or not _ends_with_words(customer["name"], last_name):
+            return None
         return Rental(**record)
 
     # ----- rules -----
