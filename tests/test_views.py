@@ -159,3 +159,57 @@ def test_unknown_status_shows_error(client):
     response = client.get("/status/R-999")
     assert response.status_code == 200
     assert "Rental number R-999 not found" in response.text
+
+
+# ---- empty required fields: a message on the form, never the raw JSON 422 ----
+
+@pytest.mark.parametrize("missing, label", [
+    ("name", "Customer name"),
+    ("licence_number", "Licence number"),
+    ("pickup_time", "Pickup time"),
+])
+@pytest.mark.parametrize("how", ["empty", "absent"])
+def test_new_rental_with_missing_field_shows_form_error_and_stores_nothing(client, missing, label, how):
+    data = {**NEW_RENTAL, "csrf": client.csrf, "step": "create", "car_id": "3"}
+    if how == "empty":
+        data[missing] = "  "
+    else:
+        del data[missing]
+    response = client.post("/new-rental", data=data)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert f"Fill in: {label}." in response.text
+    assert len(client.get("/rentals").json()) == 4
+
+
+def test_new_rental_with_missing_dates_shows_form_error(client):
+    data = {**NEW_RENTAL, "csrf": client.csrf, "pickup_date": "", "return_date": ""}
+    response = client.post("/new-rental", data=data)
+    assert response.status_code == 200
+    assert "Fill in: Pickup date, Return date." in response.text
+
+
+def test_empty_status_lookup_shows_message(anon):
+    response = anon.post("/status", data={"rental_number": " "})
+    assert response.status_code == 200
+    assert "Enter the rental number from your confirmation." in response.text
+
+
+def test_empty_login_shows_message(anon):
+    response = anon.post("/login", data={})
+    assert response.status_code == 400
+    assert "Enter your username and password." in response.text
+
+
+# ---- page metadata: public pages can be found, staff and personal pages cannot ----
+
+@pytest.mark.parametrize("path", ["/", "/status", "/login"])
+def test_public_pages_have_a_description(anon, path):
+    page = anon.get(path).text
+    assert '<meta name="description" content="' in page
+    assert 'name="robots"' not in page
+
+
+@pytest.mark.parametrize("path", ["/overview", "/queue", "/new-rental", "/status/R-104"])
+def test_staff_and_personal_pages_are_not_indexed(client, path):
+    assert '<meta name="robots" content="noindex">' in client.get(path).text

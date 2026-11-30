@@ -33,6 +33,7 @@ api = APIRouter(tags=["auth"])
 
 NEXT_KEY = "citycar_next"
 WRONG_CREDENTIALS = "Wrong username or password."
+MISSING_CREDENTIALS = "Enter your username and password."
 NO_ACCOUNT = ("Your passkey worked, but there is no CityCar staff account for this "
               "identity. Ask an administrator to add you.")
 PASSKEY_FAILED = "Passkey sign-in did not complete. Try again or use your password."
@@ -80,10 +81,13 @@ def login_form(request: Request, next: str = "/",
 
 @pages.post("/login")
 def login_with_password(request: Request,
-                        username: str = Form(..., max_length=50),
-                        password: str = Form(..., max_length=200),
+                        username: str = Form("", max_length=50),
+                        password: str = Form("", max_length=200),
                         next: str = Form("/"),
                         accounts: AccountService = Depends(get_account_service)):
+    if not username.strip() or not password:
+        return _login_page(request, status.HTTP_400_BAD_REQUEST, next=next,
+                           error=MISSING_CREDENTIALS, username=username)
     principal = accounts.authenticate(username.strip(), password)
     if principal is None:
         logger.info("Password sign-in failed")  # no username or password in the log
