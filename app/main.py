@@ -14,6 +14,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import LoginRequired, PageForbidden
 from app.errors import ConflictError, NotFoundError
+from app.headers import add_security_headers
+from app.rate_limit import LoginLimiter
 from app.routers import auth, cars, customers, rentals, views
 from app.settings import STATIC_DIR, get_auth_settings
 from app.templating import render
@@ -42,6 +44,9 @@ app.add_middleware(
     same_site="lax",
     https_only=settings.cookie_secure,
 )
+
+app.middleware("http")(add_security_headers)
+app.state.login_limiter = LoginLimiter()
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -74,6 +79,6 @@ app.include_router(customers.router)
 app.include_router(rentals.router)
 
 
-@app.get("/health", tags=["meta"])
+@app.get("/health", tags=["meta"], operation_id="checkHealth")
 def health() -> dict[str, str]:
     return {"status": "ok"}

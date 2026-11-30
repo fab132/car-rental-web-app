@@ -12,6 +12,11 @@ from app.errors import ConflictError
 from app.repository import UserRepository
 from app.security import ROLES, Principal, hash_password, verify_password
 
+# NIST SP 800-63B (rev. 4) asks for at least 15 characters when a password is
+# the only factor; Station Bar uses the same bound.
+MIN_PASSWORD_LENGTH = 15
+MAX_PASSWORD_LENGTH = 128
+
 
 def _principal(record: dict[str, Any] | None) -> Principal | None:
     return Principal(record["username"], record["role"]) if record else None
@@ -51,6 +56,9 @@ class AccountService:
             raise ConflictError(f"Email {email} already belongs to another account")
         if not email and not password:
             raise ConflictError("An account needs a password, an email for passkey sign-in, or both")
+        if password and not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+            raise ConflictError(f"The password needs at least {MIN_PASSWORD_LENGTH} "
+                                f"and at most {MAX_PASSWORD_LENGTH} characters")
         record = self.users.add({
             "username": username,
             "role": role,

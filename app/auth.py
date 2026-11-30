@@ -76,12 +76,6 @@ def require_api(permission: str) -> Callable[..., Principal]:
     return dependency
 
 
-AUTH_RESPONSES = {
-    401: {"description": "Missing, invalid or expired Bearer token"},
-    403: {"description": "Signed in, but the role lacks the permission"},
-}
-
-
 # ---------- pages ----------
 
 def optional_page_user(request: Request,

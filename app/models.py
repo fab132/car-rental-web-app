@@ -19,6 +19,16 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+# ---------- errors ----------
+
+class ErrorOut(BaseModel):
+    """Every 401, 403, 404, 409 and 429 answer of the API has this shape.
+    Malformed requests (422) keep FastAPI's validation error, which lists
+    each wrong field."""
+
+    detail: str = Field(examples=["Car 7 not found"])
+
+
 # ---------- cars ----------
 
 class CarIn(StrictModel):
