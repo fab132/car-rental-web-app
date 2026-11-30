@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 122 tests (36 API, 26 workflow screens, 1 concurrency, 59 sign-in and access checks). Deployment target: Railway. This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 138 tests (36 API, 42 workflow screens, 1 concurrency, 59 sign-in and access checks), run by GitHub Actions on every push. Deployment target: Railway. This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -273,7 +273,7 @@ Form posts answer with a `303` redirect to the updated page (post/redirect/get),
 |---|---|
 | Connected | Create rental, mark ready and hand over save to SQLite; the status page reads the saved rental |
 | Simulated | Nothing in the running application. The clickable prototype in [`docs/prototype/`](docs/prototype/) remains a design artefact and saves nothing |
-| Incomplete | No page links to Nina's status page, so she has to open `/status` directly, although the design reaches it from her confirmation. Marco has no customer search. Undoing a wrong *Ready* (`ready -> requested`) is only possible through the API |
+| Incomplete | Nina reaches her status page from the public start page (*Check rental status*), not from a link in her confirmation as in the design. Marco has no customer search. Undoing a wrong *Ready* (`ready -> requested`) is only possible through the API |
 | Planned | Deployment on Railway (prepared, see [Deployment on Railway](#deployment-on-railway)); customer status lookup with the last name (waiting for the coaching decision) |
 
 ### Trace one API operation and one interaction
@@ -329,7 +329,7 @@ The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed int
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (122 tests; no `.env` needed) |
+| Tests, in a second terminal with the environment activated | `pytest` (138 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -376,7 +376,7 @@ Local setup stays the reference for the assessment; Railway is the optional publ
    Use real Pocket ID emails only for the team; customer data stays the fictional example data.
 5. Check the deployment as in the hosting annex (09A, A8): **open** the URL and the pages load; **complete** sign in with a passkey as `luca` and mark a rental ready; **reject** open `/new-rental` as `luca` → *Not allowed*, and call `GET /rentals` without a token → `401`; **retain** redeploy, then the rental is still ready and the accounts still work.
 
-**Checked locally with the Railway settings (30.11):** the app reads `PORT`; the sign-in cookie is sent with `Secure`; the passkey redirect to Pocket ID uses `https://<public URL>/auth/callback` with PKCE (S256); data and accounts survive a restart; without `CARRENTAL_SECRET_KEY` the app refuses to start. All 122 tests pass on Python 3.13 after a fresh `pip install -r requirements.txt`.
+**Checked locally with the Railway settings (30.11):** the app reads `PORT`; the sign-in cookie is sent with `Secure`; the passkey redirect to Pocket ID uses `https://<public URL>/auth/callback` with PKCE (S256); data and accounts survive a restart; without `CARRENTAL_SECRET_KEY` the app refuses to start. All tests pass on Python 3.13 after a fresh `pip install -r requirements.txt`; GitHub Actions repeats this on every push. In Railway's service settings, *Wait for CI* makes a deployment wait until these tests have passed.
 
 **Known limits of this setup.** A copy of the SQLite file is not a backup: download it from the volume before larger changes. The Railway URLs are long and generated; a custom domain is optional.
 
@@ -386,7 +386,7 @@ Local setup stays the reference for the assessment; Railway is the optional publ
 
 **Demo steps (API)**
 
-Open `http://127.0.0.1:8000/docs` and use the Swagger UI to walk through the following cases. The same journey through the screens is under "Screens" below.
+Open `http://localhost:8000/docs`, select **Authorize** and sign in with the `admin` account (since 30 November every route except `/health` needs a token), then use the Swagger UI to walk through the following cases. The same journey through the screens is under "Screens" below.
 
 1. **Create a rental — 201 success.** `POST /rentals` → Try it out → paste the body below → Execute. Expect `201` with a new rental number.
 ```json
@@ -424,7 +424,7 @@ Checked on 9 November 2026 on a freshly seeded database, by sending the demo req
 
 #### Screens
 
-Setup as in "Run the current version", on a freshly seeded database, so the next rental number is `R-106`. Checked on 9 November 2026 by sending the same requests as the forms with `curl`, not by clicking in a browser. Saved data was read back through the API, so a success below means the rental was stored, not only that a message was shown.
+Setup as in "Run the current version", on a freshly seeded database, so the next rental number is `R-106`. Since 30 November the staff screens need a sign-in: repeat these checks as `admin` (or `marco` for New rental and Overview, `luca` for the Yard queue); the access checks themselves are listed under [Security and access](#security-and-access). Checked on 9 November 2026 by sending the same requests as the forms with `curl`, not by clicking in a browser. Saved data was read back through the API, so a success below means the rental was stored, not only that a message was shown.
 
 | Case | Action or input | Expected result | Observed result / remaining issue |
 |---|---|---|---|
@@ -440,6 +440,7 @@ Setup as in "Run the current version", on a freshly seeded database, so the next
 | Success | **Overview:** *Hand over* on R-106 | Note; status saved | "R-106 handed over"; status `handed_over` |
 | Error | `/status`, rental number `R-999` | Message; no rental shown | "Rental number R-999 not found. Check your confirmation." |
 | Persistence | Stop and restart the server, then `GET /rentals/R-106` | Rental still stored | `200`, status `handed_over` |
+| Invalid input | A New rental request without the customer name, sent past the browser's check (30.11, [`tests/test_views.py`](tests/test_views.py)) | Message on the form; nothing saved | "Fill in: Customer name."; still 4 rentals. Empty status lookup and empty sign-in also show a message instead of a JSON `422` |
 
 ### API contract and architecture
 
@@ -499,24 +500,28 @@ The pages and the API are two entry points to the same services and the same dat
 
 **Endpoints**
 
-| Method and path | Purpose | Success | Errors |
-|---|---|---|---|
-| `GET /cars` | List cars | 200 | |
-| `GET /cars/available?pickup_date&return_date&category` | Free cars for a period; other categories when the chosen one is full | 200 | 422 |
-| `GET /cars/{car_id}` | One car | 200 | 404 |
-| `POST /cars` | Add a car | 201 | 409 plate taken, 422 |
-| `PUT /cars/{car_id}` | Replace a car | 200 | 404, 409, 422 |
-| `DELETE /cars/{car_id}` | Remove a car | 204 | 404, 409 used by a rental |
-| `GET /customers` | List customers | 200 | |
-| `GET /customers/{customer_id}` | One customer | 200 | 404 |
-| `POST /customers` | Add a customer | 201 | 409 licence taken, 422 |
-| `PUT /customers/{customer_id}` | Replace a customer | 200 | 404, 409, 422 |
-| `DELETE /customers/{customer_id}` | Remove a customer | 204 | 404, 409 has rentals |
-| `GET /rentals?status=requested` | List rentals, earliest pickup first; the filter gives Luca's yard queue | 200 | 422 |
-| `GET /rentals/{rental_number}` | One rental | 200 | 404 |
-| `POST /rentals` | Create a rental; always starts as `requested` | 201 | 404 car or customer, 409 car taken, 422 |
-| `PUT /rentals/{rental_number}` | Replace a rental, including its status | 200 | 404, 409, 422 |
-| `DELETE /rentals/{rental_number}` | Remove a rental | 204 | 404 |
+Every route except `/health` and `/auth/token` needs `Authorization: Bearer <token>`; *Permission* names what the role must have ([Security and access](#security-and-access)). Without a valid token the answer is `401`, without the permission `403`.
+
+| Method and path | Purpose | Permission (roles) | Success | Errors |
+|---|---|---|---|---|
+| `POST /auth/token` | Exchange a staff username and password for a Bearer token | public | 200 | 401 wrong credentials, 422 |
+| `GET /health` | Is the app running (Railway health check) | public | 200 | |
+| `GET /cars` | List cars | `rentals:read` (desk, yard, admin) | 200 | |
+| `GET /cars/available?pickup_date&return_date&category` | Free cars for a period; other categories when the chosen one is full | `rentals:read` (desk, yard, admin) | 200 | 422 |
+| `GET /cars/{car_id}` | One car | `rentals:read` (desk, yard, admin) | 200 | 404 |
+| `POST /cars` | Add a car | `admin:write` (admin) | 201 | 409 plate taken, 422 |
+| `PUT /cars/{car_id}` | Replace a car | `admin:write` (admin) | 200 | 404, 409, 422 |
+| `DELETE /cars/{car_id}` | Remove a car | `admin:write` (admin) | 204 | 404, 409 used by a rental |
+| `GET /customers` | List customers | `customers:read` (desk, admin) | 200 | |
+| `GET /customers/{customer_id}` | One customer | `customers:read` (desk, admin) | 200 | 404 |
+| `POST /customers` | Add a customer | `admin:write` (admin) | 201 | 409 licence taken, 422 |
+| `PUT /customers/{customer_id}` | Replace a customer | `admin:write` (admin) | 200 | 404, 409, 422 |
+| `DELETE /customers/{customer_id}` | Remove a customer | `admin:write` (admin) | 204 | 404, 409 has rentals |
+| `GET /rentals?status=requested` | List rentals, earliest pickup first; the filter gives Luca's yard queue | `rentals:read` (desk, yard, admin) | 200 | 422 |
+| `GET /rentals/{rental_number}` | One rental | `rentals:read` (desk, yard, admin) | 200 | 404 |
+| `POST /rentals` | Create a rental; always starts as `requested` | `rentals:create` (desk, admin) | 201 | 404 car or customer, 409 car taken, 422 |
+| `PUT /rentals/{rental_number}` | Replace a rental, including its status | `admin:write` (admin) | 200 | 404, 409, 422 |
+| `DELETE /rentals/{rental_number}` | Remove a rental | `admin:write` (admin) | 204 | 404 |
 
 The full contract with request and response schemas is generated by FastAPI at `/docs` and `/openapi.json`.
 
@@ -596,7 +601,6 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - The customer status page needs only the rental number, which is sequential and guessable (open question in section 3). It shows the car and dates, not the customer's name or licence.
 - Pickup dates in the past are accepted. The example data and the API tests use past dates, so a rule needs a decision on how to keep them.
 - A real name change or a different spelling is rejected on the New rental screen until the customer record is corrected with `PUT /customers/{customer_id}` (rule 8). Marco has no screen for that yet.
-- An empty required field that gets past the browser's check returns the raw JSON `422` instead of a message on the form.
 
 ## 3. Project management
 
@@ -629,7 +633,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Ready for the coaching on 16.11. Screens and error handling done; frontend approach, tools, a traced interaction and recorded success and error checks documented in section 2. After coaching: record integration corrections and identify the operations that need access protection. |
-| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests ([`tests/test_auth.py`](tests/test_auth.py), [`tests/test_accounts.py`](tests/test_accounts.py)); [Security and access](#security-and-access) | In progress for the coaching on 7.12. Next: verify Pocket ID end to end, deploy on Railway, record the coaching outcome of 16.11 |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; Railway configuration ([`railway.json`](railway.json)) and [deployment steps](#deployment-on-railway) | In progress for the coaching on 7.12. Next: deploy on Railway and verify Pocket ID end to end, record the coaching outcome of 16.11, record the presentation |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 

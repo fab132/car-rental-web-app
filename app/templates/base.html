@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {#- Staff screens and personal pages stay out of search engines; public pages
+      override this block with a description (lecture 09, SEO). #}
+  {% block meta %}<meta name="robots" content="noindex">{% endblock %}
   <title>{% block title %}CityCar{% endblock %} — CityCar Rental</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

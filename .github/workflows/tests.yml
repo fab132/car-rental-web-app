@@ -1,0 +1,26 @@
+# Runs the test suite on every push and pull request, from a clean install
+# of requirements.txt on the Python version in .python-version (as Railway does).
+# Railway can wait for this check before deploying main ("Wait for CI").
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run tests
+        run: pytest -q

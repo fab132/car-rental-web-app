@@ -40,6 +40,10 @@ FIELD_LABELS = {
     "car_id": "Car",
 }
 
+# Required on the New rental form. The browser checks them too, but a request
+# that skips the browser must still get a message on the form, not a JSON 422.
+REQUIRED_FIELDS = ("name", "licence_number", "pickup_date", "return_date", "pickup_time")
+
 
 def _render(request: Request, name: str, context: dict) -> HTMLResponse:
     return render(request, name, context)
@@ -48,6 +52,11 @@ def _render(request: Request, name: str, context: dict) -> HTMLResponse:
 def _redirect(path: str, **params: str) -> RedirectResponse:
     query = "&".join(f"{k}={quote(v)}" for k, v in params.items())
     return RedirectResponse(f"{path}?{query}" if query else path, status_code=303)
+
+
+def _missing_fields_message(values: dict[str, str]) -> str | None:
+    missing = [FIELD_LABELS[f] for f in REQUIRED_FIELDS if not values[f].strip()]
+    return f"Fill in: {', '.join(missing)}." if missing else None
 
 
 def _validation_message(exc: ValidationError) -> str:
@@ -180,12 +189,12 @@ def new_rental_form(request: Request):
             dependencies=[Depends(require_form("rentals:create"))])
 def new_rental_post(
     request: Request,
-    name: str = Form(...),
-    licence_number: str = Form(...),
-    pickup_date: str = Form(...),
-    return_date: str = Form(...),
-    pickup_time: str = Form(...),
-    category: str = Form(...),
+    name: str = Form(""),
+    licence_number: str = Form(""),
+    pickup_date: str = Form(""),
+    return_date: str = Form(""),
+    pickup_time: str = Form(""),
+    category: str = Form(""),
     step: str = Form("search"),
     car_id: int | None = Form(None),
     rental_svc: RentalService = Depends(get_rental_service),
@@ -199,6 +208,9 @@ def new_rental_post(
         "pickup_time": pickup_time,
         "category": category,
     }
+
+    if missing := _missing_fields_message(ctx):
+        return _render(request, "new_rental.html", {**ctx, "error": missing})
 
     try:
         p = date.fromisoformat(pickup_date)
@@ -268,7 +280,10 @@ def status_form(request: Request):
 
 
 @router.post("/status")
-def status_post(rental_number: str = Form(...)):
+def status_post(request: Request, rental_number: str = Form("")):
+    if not rental_number.strip():
+        return _render(request, "status.html", {
+            "error": "Enter the rental number from your confirmation."})
     return RedirectResponse(f"/status/{quote(rental_number.strip().upper())}", status_code=303)
 
 
