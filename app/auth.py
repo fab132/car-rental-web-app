@@ -62,7 +62,8 @@ def _resolve(token: str | None, accounts: AccountService) -> tuple[Principal, di
 
 # ---------- API ----------
 
-def require_api(permission: str) -> Callable[..., Principal]:
+def require_api(permission: str | None) -> Callable[..., Principal]:
+    """permission=None: any signed-in staff member."""
     def dependency(token: str | None = Depends(bearer_scheme),
                    accounts: AccountService = Depends(get_account_service)) -> Principal:
         resolved = _resolve(token, accounts)
@@ -70,7 +71,7 @@ def require_api(permission: str) -> Callable[..., Principal]:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in or token expired",
                                 headers={"WWW-Authenticate": "Bearer"})
         principal, _ = resolved
-        if not principal.can(permission):
+        if permission and not principal.can(permission):
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing permission {permission}")
         return principal
     return dependency

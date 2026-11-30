@@ -5,7 +5,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Response, status
 from fastapi.exceptions import RequestValidationError
 
-from app.api_docs import AUTH_RESPONSES, created, error
+from app.api_docs import AUTH_RESPONSES, RecordId, created, error
 from app.auth import require_api
 from app.dependencies import get_car_service, get_rental_service
 from app.models import Availability, Car, CarIn, Category
@@ -42,7 +42,7 @@ def available_cars(pickup_date: date, return_date: date, category: Category | No
 @router.get("/{car_id}", operation_id="readCar", response_model=Car,
             dependencies=[Depends(require_api("rentals:read"))],
             responses={404: NOT_FOUND})
-def get_car(car_id: int, service: CarService = Depends(get_car_service)):
+def get_car(car_id: RecordId, service: CarService = Depends(get_car_service)):
     return service.get(car_id)
 
 
@@ -59,12 +59,12 @@ def create_car(data: CarIn, response: Response, service: CarService = Depends(ge
 @router.put("/{car_id}", operation_id="replaceCar", response_model=Car,
             dependencies=[Depends(require_api("admin:write"))],
             responses={404: NOT_FOUND, 409: error("Plate already registered")})
-def update_car(car_id: int, data: CarIn, service: CarService = Depends(get_car_service)):
+def update_car(car_id: RecordId, data: CarIn, service: CarService = Depends(get_car_service)):
     return service.update(car_id, data)
 
 
 @router.delete("/{car_id}", operation_id="deleteCar", status_code=status.HTTP_204_NO_CONTENT,
                dependencies=[Depends(require_api("admin:write"))],
                responses={404: NOT_FOUND, 409: error("Car is used by a rental")})
-def delete_car(car_id: int, service: CarService = Depends(get_car_service)):
+def delete_car(car_id: RecordId, service: CarService = Depends(get_car_service)):
     service.delete(car_id)

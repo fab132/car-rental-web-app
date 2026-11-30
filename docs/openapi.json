@@ -68,6 +68,43 @@
         }
       }
     },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Read Current User",
+        "description": "The signed-in staff member's username, role and permissions. Useful to\ncheck which token is active before trying a protected operation.",
+        "operationId": "readCurrentUser",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/cars": {
       "get": {
         "tags": [
@@ -319,8 +356,11 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Database id, starting at 1",
               "title": "Car Id"
-            }
+            },
+            "description": "Database id, starting at 1"
           }
         ],
         "responses": {
@@ -394,8 +434,11 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Database id, starting at 1",
               "title": "Car Id"
-            }
+            },
+            "description": "Database id, starting at 1"
           }
         ],
         "requestBody": {
@@ -489,8 +532,11 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Database id, starting at 1",
               "title": "Car Id"
-            }
+            },
+            "description": "Database id, starting at 1"
           }
         ],
         "responses": {
@@ -701,8 +747,11 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Database id, starting at 1",
               "title": "Customer Id"
-            }
+            },
+            "description": "Database id, starting at 1"
           }
         ],
         "responses": {
@@ -776,8 +825,11 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Database id, starting at 1",
               "title": "Customer Id"
-            }
+            },
+            "description": "Database id, starting at 1"
           }
         ],
         "requestBody": {
@@ -871,8 +923,11 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Database id, starting at 1",
               "title": "Customer Id"
-            }
+            },
+            "description": "Database id, starting at 1"
           }
         ],
         "responses": {
@@ -1702,6 +1757,47 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "MeOut": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "examples": [
+              "marco"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "examples": [
+              "desk"
+            ]
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "examples": [
+              [
+                "customers:read",
+                "rentals:create",
+                "rentals:handover",
+                "rentals:read"
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "role",
+          "permissions"
+        ],
+        "title": "MeOut",
+        "description": "Who the Bearer token belongs to and what the role may do. Read from the\ndatabase on every request, so a changed role shows at once."
       },
       "Rental": {
         "properties": {

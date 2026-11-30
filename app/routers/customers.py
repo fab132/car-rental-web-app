@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.api_docs import AUTH_RESPONSES, created, error
+from app.api_docs import AUTH_RESPONSES, RecordId, created, error
 from app.auth import require_api
 from app.dependencies import get_customer_service
 from app.models import Customer, CustomerIn
@@ -22,7 +22,7 @@ def list_customers(service: CustomerService = Depends(get_customer_service)):
 @router.get("/{customer_id}", operation_id="readCustomer", response_model=Customer,
             dependencies=[Depends(require_api("customers:read"))],
             responses={404: NOT_FOUND})
-def get_customer(customer_id: int, service: CustomerService = Depends(get_customer_service)):
+def get_customer(customer_id: RecordId, service: CustomerService = Depends(get_customer_service)):
     return service.get(customer_id)
 
 
@@ -41,7 +41,7 @@ def create_customer(data: CustomerIn, response: Response,
 @router.put("/{customer_id}", operation_id="replaceCustomer", response_model=Customer,
             dependencies=[Depends(require_api("admin:write"))],
             responses={404: NOT_FOUND, 409: error("Licence number already registered")})
-def update_customer(customer_id: int, data: CustomerIn,
+def update_customer(customer_id: RecordId, data: CustomerIn,
                     service: CustomerService = Depends(get_customer_service)):
     return service.update(customer_id, data)
 
@@ -50,5 +50,5 @@ def update_customer(customer_id: int, data: CustomerIn,
                status_code=status.HTTP_204_NO_CONTENT,
                dependencies=[Depends(require_api("admin:write"))],
                responses={404: NOT_FOUND, 409: error("Customer has rentals")})
-def delete_customer(customer_id: int, service: CustomerService = Depends(get_customer_service)):
+def delete_customer(customer_id: RecordId, service: CustomerService = Depends(get_customer_service)):
     service.delete(customer_id)
