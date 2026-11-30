@@ -1,45 +1,54 @@
 """Presentation layer for customers: HTTP in, service call, HTTP out."""
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 
-from app.auth import AUTH_RESPONSES, require_api
+from app.api_docs import AUTH_RESPONSES, created, error
+from app.auth import require_api
 from app.dependencies import get_customer_service
 from app.models import Customer, CustomerIn
 from app.services import CustomerService
 
 router = APIRouter(prefix="/customers", tags=["customers"], responses=AUTH_RESPONSES)
 
-ERRORS = {404: {"description": "Customer not found"}, 409: {"description": "Business rule broken"}}
+NOT_FOUND = error("Customer not found")
 
 
-@router.get("", dependencies=[Depends(require_api("customers:read"))],
-             response_model=list[Customer])
+@router.get("", operation_id="listCustomers", response_model=list[Customer],
+            dependencies=[Depends(require_api("customers:read"))])
 def list_customers(service: CustomerService = Depends(get_customer_service)):
     return service.list()
 
 
-@router.get("/{customer_id}", dependencies=[Depends(require_api("customers:read"))],
-             response_model=Customer, responses={404: ERRORS[404]})
+@router.get("/{customer_id}", operation_id="readCustomer", response_model=Customer,
+            dependencies=[Depends(require_api("customers:read"))],
+            responses={404: NOT_FOUND})
 def get_customer(customer_id: int, service: CustomerService = Depends(get_customer_service)):
     return service.get(customer_id)
 
 
-@router.post("", dependencies=[Depends(require_api("admin:write"))],
-             response_model=Customer, status_code=status.HTTP_201_CREATED,
-             responses={409: {"description": "Licence number already registered"}})
-def create_customer(data: CustomerIn, service: CustomerService = Depends(get_customer_service)):
-    return service.create(data)
+@router.post("", operation_id="createCustomer", response_model=Customer,
+             status_code=status.HTTP_201_CREATED,
+             dependencies=[Depends(require_api("admin:write"))],
+             responses={201: created("Customer created"),
+                        409: error("Licence number already registered")})
+def create_customer(data: CustomerIn, response: Response,
+                    service: CustomerService = Depends(get_customer_service)):
+    customer = service.create(data)
+    response.headers["Location"] = f"/customers/{customer.customer_id}"
+    return customer
 
 
-@router.put("/{customer_id}", dependencies=[Depends(require_api("admin:write"))],
-             response_model=Customer, responses=ERRORS)
+@router.put("/{customer_id}", operation_id="replaceCustomer", response_model=Customer,
+            dependencies=[Depends(require_api("admin:write"))],
+            responses={404: NOT_FOUND, 409: error("Licence number already registered")})
 def update_customer(customer_id: int, data: CustomerIn,
                     service: CustomerService = Depends(get_customer_service)):
     return service.update(customer_id, data)
 
 
-@router.delete("/{customer_id}", dependencies=[Depends(require_api("admin:write"))],
-             status_code=status.HTTP_204_NO_CONTENT,
-               responses={404: ERRORS[404], 409: {"description": "Customer has rentals"}})
+@router.delete("/{customer_id}", operation_id="deleteCustomer",
+               status_code=status.HTTP_204_NO_CONTENT,
+               dependencies=[Depends(require_api("admin:write"))],
+               responses={404: NOT_FOUND, 409: error("Customer has rentals")})
 def delete_customer(customer_id: int, service: CustomerService = Depends(get_customer_service)):
     service.delete(customer_id)

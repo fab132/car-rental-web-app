@@ -31,6 +31,7 @@ from app.database import make_engine  # noqa: E402
 from app.dependencies import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.orm_models import CarRow, CustomerRow, RentalRow, UserRow  # noqa: E402
+from app.rate_limit import LoginLimiter  # noqa: E402
 from app.security import COOKIE_NAME, csrf_token_for, decode_access_token, hash_password  # noqa: E402
 from app.settings import EXAMPLES_DIR  # noqa: E402
 
@@ -103,6 +104,7 @@ def anon():
             db.close()
 
     app.dependency_overrides[get_session] = override_session
+    app.state.login_limiter = LoginLimiter()  # failed sign-ins never carry over between tests
     yield TestClient(app)
     app.dependency_overrides.clear()
     engine.dispose()

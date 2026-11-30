@@ -20,8 +20,10 @@ from pydantic import BaseModel
 
 from app import oidc
 from app.accounts import AccountService
+from app.api_docs import error
 from app.auth import optional_page_user, require_form, safe_next
 from app.dependencies import get_account_service
+from app.rate_limit import TOO_MANY_ATTEMPTS, WINDOW_SECONDS, LoginLimiter
 from app.security import COOKIE_NAME, Principal, create_access_token
 from app.settings import get_auth_settings
 from app.templating import render
@@ -37,6 +39,22 @@ MISSING_CREDENTIALS = "Enter your username and password."
 NO_ACCOUNT = ("Your passkey worked, but there is no CityCar staff account for this "
               "identity. Ask an administrator to add you.")
 PASSKEY_FAILED = "Passkey sign-in did not complete. Try again or use your password."
+
+
+def get_login_limiter(request: Request) -> LoginLimiter:
+    return request.app.state.login_limiter
+
+
+def _check_password(accounts: AccountService, limiter: LoginLimiter,
+                    username: str, password: str) -> Principal | None:
+    """Password sign-in with the failed-login limit; the caller checks blocked() first."""
+    principal = accounts.authenticate(username, password)
+    if principal is None:
+        limiter.record_failure(username)
+        logger.info("Password sign-in failed")  # no username or password in the log
+    else:
+        limiter.record_success(username)
+    return principal
 
 
 class TokenOut(BaseModel):
@@ -84,13 +102,16 @@ def login_with_password(request: Request,
                         username: str = Form("", max_length=50),
                         password: str = Form("", max_length=200),
                         next: str = Form("/"),
-                        accounts: AccountService = Depends(get_account_service)):
+                        accounts: AccountService = Depends(get_account_service),
+                        limiter: LoginLimiter = Depends(get_login_limiter)):
     if not username.strip() or not password:
         return _login_page(request, status.HTTP_400_BAD_REQUEST, next=next,
                            error=MISSING_CREDENTIALS, username=username)
-    principal = accounts.authenticate(username.strip(), password)
+    if limiter.blocked(username):
+        return _login_page(request, status.HTTP_429_TOO_MANY_REQUESTS, next=next,
+                           error=TOO_MANY_ATTEMPTS, username=username)
+    principal = _check_password(accounts, limiter, username.strip(), password)
     if principal is None:
-        logger.info("Password sign-in failed")  # no username or password in the log
         return _login_page(request, status.HTTP_401_UNAUTHORIZED, next=next,
                            error=WRONG_CREDENTIALS, username=username)
     return _signed_in(principal, next)
@@ -137,13 +158,19 @@ def logout(user: Principal = Depends(require_form(None))):
 
 # ---------- API ----------
 
-@api.post("/auth/token", response_model=TokenOut,
-          responses={401: {"description": "Wrong username or password"}})
+@api.post("/auth/token", operation_id="issueToken", response_model=TokenOut,
+          responses={401: error("Wrong username or password"),
+                     429: error("Too many failed attempts for this username; retry after 60 s")})
 def issue_token(form: OAuth2PasswordRequestForm = Depends(),
-                accounts: AccountService = Depends(get_account_service)):
+                accounts: AccountService = Depends(get_account_service),
+                limiter: LoginLimiter = Depends(get_login_limiter)):
     """Exchange a staff username and password for a Bearer token for the API.
-    Passkey-only accounts sign in on the pages instead."""
-    principal = accounts.authenticate(form.username, form.password)
+    Passkey-only accounts sign in on the pages instead. The answer is never
+    cached (Cache-Control: no-store)."""
+    if limiter.blocked(form.username):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY_ATTEMPTS,
+                            headers={"Retry-After": str(WINDOW_SECONDS)})
+    principal = _check_password(accounts, limiter, form.username.strip(), form.password)
     if principal is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_CREDENTIALS,
                             headers={"WWW-Authenticate": "Bearer"})

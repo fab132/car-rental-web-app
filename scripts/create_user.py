@@ -20,13 +20,11 @@ from pathlib import Path
 # Allow running from the project root without installing the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.accounts import AccountService  # noqa: E402
+from app.accounts import MIN_PASSWORD_LENGTH, AccountService  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.errors import ConflictError  # noqa: E402
 from app.repository import UserRepository  # noqa: E402
 from app.security import ROLES  # noqa: E402
-
-MIN_PASSWORD_LENGTH = 12
 
 
 def _ask_password() -> str:

@@ -29,7 +29,8 @@ ALGORITHM = "HS256"
 ISSUER = "citycar-rental"
 AUDIENCE = "citycar-rental"
 COOKIE_NAME = "citycar_token"
-REQUIRED_CLAIMS = ["sub", "iss", "aud", "iat", "exp", "jti"]
+TOKEN_TYPE = "at+jwt"  # RFC 9068: marks an access token, not an ID token or other JWT
+REQUIRED_CLAIMS = ["sub", "iss", "aud", "iat", "nbf", "exp", "jti"]
 
 # The server-side policy: which role may do what. Roles are assigned in the
 # users table (scripts/create_user.py), never chosen in the browser.
@@ -87,25 +88,34 @@ def create_access_token(username: str, minutes: int | None = None) -> str:
         "iss": ISSUER,
         "aud": AUDIENCE,
         "iat": now,
+        "nbf": now,
         "exp": now + lifetime,
         "jti": secrets.token_urlsafe(16),
     }
-    return jwt.encode(claims, settings.secret_key, algorithm=ALGORITHM)
+    return jwt.encode(claims, settings.secret_key, algorithm=ALGORITHM,
+                      headers={"typ": TOKEN_TYPE})
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    """Verify signature, algorithm, issuer, audience and expiry; return the claims."""
+    """Verify type, signature, algorithm, issuer, audience, not-before and
+    expiry; return the claims. The algorithm, issuer and audience are this
+    app's configuration, never read from the token itself."""
     try:
-        return jwt.decode(
+        if jwt.get_unverified_header(token).get("typ") != TOKEN_TYPE:
+            raise InvalidToken("Wrong token type")
+        claims = jwt.decode(
             token,
             get_auth_settings().secret_key,
             algorithms=[ALGORITHM],
             audience=AUDIENCE,
             issuer=ISSUER,
-            options={"require": REQUIRED_CLAIMS},
+            options={"require": REQUIRED_CLAIMS, "strict_aud": True},
         )
     except jwt.InvalidTokenError as exc:
         raise InvalidToken(str(exc)) from exc
+    if not isinstance(claims["sub"], str) or not claims["sub"]:
+        raise InvalidToken("Invalid subject")
+    return claims
 
 
 def csrf_token_for(claims: dict[str, Any]) -> str:
