@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 197 tests (36 API, 38 workflow screens, 15 customer status page, 1 concurrency, 59 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 198 tests (36 API, 38 workflow screens, 15 customer status page, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -17,7 +17,7 @@ This web application replaces those notes with one shared status per rental. The
 | Member | Milestone 1 | Milestone 2 | Milestone 3 | Milestone 4 |
 |---|---|---|---|---|
 | Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections | Sign-in with Pocket ID passkeys and passwords, JWT, roles and permissions on every screen and API route, CSRF, failed-sign-in limit, security headers, status page with last name, OpenAPI contract file and tests, diagrams, GitHub Actions, Railway configuration, README |
-| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | — |
+| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | Passkey sign-in fix: an identity without a confirmed verified email is now refused (test added), README corrections |
 
 The project is a two-person team, so the template's four suggested roles are shared between us rather than split further. Both of us reviewed every workflow, sketch and decision together — the table records who drove each part, not who understands it.
 
@@ -332,7 +332,7 @@ The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed int
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (197 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
+| Tests, in a second terminal with the environment activated | `pytest` (198 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -423,7 +423,7 @@ Open `http://localhost:8000/docs`, select **Authorize** and sign in with the `ad
 
 6. **Not found — 404.** `GET /rentals/{rental_number}` → Try it out → `rental_number: R-999` → Execute. Expect `404`.
 
-7. **Run tests.** In the terminal: `pytest` — all 63 tests should pass.
+7. **Run tests.** In the terminal: `pytest` — all tests should pass (198 on 30.11).
 
 Checked on 9 November 2026 on a freshly seeded database, by sending the demo requests with `curl` and reading the stored rentals back through the API. All 63 tests passed the same day.
 
@@ -617,6 +617,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 ### Known limitations
 
 - Signing out deletes the cookie, but a token that was copied stays valid until it expires (60 minutes); there is no server-side revocation list. Changing the role or deleting the account takes effect at once.
+- Because the failed-sign-in limit counts per username, someone who knows a staff username can block that person's password sign-in for one minute with five wrong passwords. Passkey sign-in is not affected.
 - The failed-sign-in limit is kept in memory in one process: it resets when the app restarts and would need a shared store with several instances. It counts per username, so someone trying one password against many usernames is not slowed down. Railway runs one instance.
 - The sign-in form itself carries no CSRF token; a forged sign-in could only sign someone into an account the attacker already knows the password for.
 - The passkey sign-in is tested automatically with a stand-in for Pocket ID and was checked by hand against the live Pocket ID on Railway (30.11). The local [`docker-compose.pocketid.yml`](docker-compose.pocketid.yml) has not been run.
@@ -646,7 +647,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 
 - **Changed since Milestone 2:** storage moved to SQLite, Jinja2 screens were added for all three workflows, errors are shown on the page, simultaneous bookings get distinct rental numbers, a booking whose name does not match the stored licence is rejected, and 27 tests were added (26 for the screens, 1 for concurrency).
 - **Working now:** all three workflows connected end to end, with data kept across a restart; the API can be demonstrated independently of the screens.
-- **Open issue:** anyone who guesses a rental number can read that rental's status, because the numbers are sequential and there is no login yet.
+- **Open issue (at the time):** anyone who guesses a rental number can read that rental's status, because the numbers are sequential and there is no login yet. *Resolved after the coaching: the status page also asks for the last name (rule 9), and staff screens need a sign-in.*
 - **Questions:** (1) We reject a booking when the name does not match the stored licence, so a real name change has to go through the API. Is that the right rule, or should Marco be able to confirm or correct the name? (2) Is the rental number alone enough for the customer status page, or should we also require the last name?
 - **Next step:** Fabian and Samson click through the screen checks under "Record what you checked" in a browser before the coaching and record any difference. After the coaching, they record the agreed corrections here and identify the operations that need access protection.
 
@@ -664,7 +665,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Complete. Coaching 16.11: ahead of the timeline; status page to ask for the last name as well (done, rule 9); deployment platform discussed briefly. Operations needing access protection identified and protected in Milestone 4. |
-| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway) | In progress for the coaching on 7.12. Next: deploy on Railway and verify Pocket ID end to end, record the coaching outcome of 16.11, record the presentation |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway) | In progress for the coaching on 7.12. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row. Next: record the presentation |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 
