@@ -447,8 +447,8 @@ Setup as in "Run the current version", on a freshly seeded database, so the next
 
 ```mermaid
 flowchart LR
-    staff["Staff browser<br/>Marco · desk, Luca · yard"]
     nina["Customer phone<br/>Nina · no account"]
+    staff["Staff browser<br/>Marco · desk, Luca · yard"]
     client["API client<br/>Swagger /docs, Postman"]
 
     subgraph app["CityCar app · one FastAPI process · Railway service citycar"]
@@ -469,10 +469,10 @@ flowchart LR
     db[("SQLite file<br/>data/carrental.db<br/>Railway volume /data")]
     pocket["Pocket ID<br/>passkeys · OpenID Connect<br/>Railway service pocket-id"]
 
+    nina -->|"public status page"| pages
     staff -->|"HTML forms, JWT cookie, CSRF token"| pages
     staff -->|"sign in"| signin
     staff -.->|"passkey, after redirect"| pocket
-    nina -->|"public status page"| pages
     client -->|"JSON, Bearer JWT"| api
     signin -->|"code + PKCE verifier, ID token"| pocket
     repos --> db
