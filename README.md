@@ -115,6 +115,55 @@ Each sketch page carries two notes in its lower half — *Missing details we fou
 
 Three things: **cars**, **customers** and **rentals**. A rental references one car and one customer.
 
+**Data model (as implemented in SQLite).** The three domain tables plus `users` for staff sign-in, defined in [`app/orm_models.py`](app/orm_models.py). The database enforces the primary keys, the unique plate, licence and email, and the two foreign keys; the rules that compare rows (free car, allowed status change) are in the service layer.
+
+```mermaid
+erDiagram
+    CUSTOMERS ||--o{ RENTALS : "books"
+    CARS ||--o{ RENTALS : "is rented in"
+    CARS {
+        int car_id PK
+        string make
+        string model
+        string plate UK "AG 123 456"
+        string category "compact, suv or estate"
+        string parking_spot "B12"
+    }
+    CUSTOMERS {
+        int customer_id PK
+        string name
+        string licence_number UK "CH 1234567"
+    }
+    RENTALS {
+        string rental_number PK "R-104"
+        int customer_id FK
+        int car_id FK
+        string pickup_date "ISO date"
+        string return_date "after pickup_date"
+        string pickup_time "HH:MM"
+        string status "requested, ready or handed_over"
+    }
+    USERS {
+        string username PK
+        string role "desk, yard or admin"
+        string email UK "Pocket ID email, optional"
+        string password_hash "Argon2, optional"
+    }
+```
+
+`users` has no link to the domain tables: staff accounts are not customers, and a rental does not record who created it. A car or customer that a rental uses cannot be deleted (`409`).
+
+**Rental status.** The one value all three roles share. Allowed changes are checked in `RentalService` ([`app/services.py`](app/services.py)); any other change is rejected with `409`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> requested: Marco creates the rental
+    requested --> ready: Luca marks it ready
+    ready --> requested: Luca undoes a wrong Ready
+    ready --> handed_over: Marco hands over the keys
+    handed_over --> [*]
+```
+
 - [`data/examples/cars.json`](data/examples/cars.json) — 5 cars
 - [`data/examples/customers.json`](data/examples/customers.json) — 4 customers
 - [`data/examples/rentals.json`](data/examples/rentals.json) — 4 rentals
@@ -393,6 +442,49 @@ Setup as in "Run the current version", on a freshly seeded database, so the next
 | Persistence | Stop and restart the server, then `GET /rentals/R-106` | Rental still stored | `200`, status `handed_over` |
 
 ### API contract and architecture
+
+**Architecture.** One FastAPI application serves the pages and the API. Inside it, the code is split into layers; outside it there are two other parts: the SQLite file and Pocket ID. Each arrow is a request; the label says what it carries.
+
+```mermaid
+flowchart LR
+    staff["Staff browser<br/>Marco · desk, Luca · yard"]
+    nina["Customer phone<br/>Nina · no account"]
+    client["API client<br/>Swagger /docs, Postman"]
+
+    subgraph app["CityCar app · one FastAPI process · Railway service citycar"]
+        direction TB
+        pages["Pages<br/>routers/views.py + Jinja2 templates"]
+        signin["Sign-in<br/>routers/auth.py"]
+        api["JSON API<br/>routers/cars, customers, rentals"]
+        access["Access checks<br/>auth.py · security.py"]
+        services["Services · business rules<br/>services.py · accounts.py"]
+        repos["Repositories<br/>repository.py · SQLAlchemy"]
+        pages --> access
+        api --> access
+        access --> services
+        signin --> services
+        services --> repos
+    end
+
+    db[("SQLite file<br/>data/carrental.db<br/>Railway volume /data")]
+    pocket["Pocket ID<br/>passkeys · OpenID Connect<br/>Railway service pocket-id"]
+
+    staff -->|"HTML forms, JWT cookie, CSRF token"| pages
+    staff -->|"sign in"| signin
+    staff -.->|"passkey, after redirect"| pocket
+    nina -->|"public status page"| pages
+    client -->|"JSON, Bearer JWT"| api
+    signin -->|"code + PKCE verifier, ID token"| pocket
+    repos --> db
+```
+
+| Part | Where it runs | Responsibility |
+|---|---|---|
+| CityCar app | One process: `uvicorn` locally, the `citycar` service on Railway | Pages, sign-in, API, access checks, business rules and data access. Layers divide the code, not the servers (lecture 09, slides 10–11) |
+| SQLite file | On disk next to the app: `data/` locally, the `/data` volume on Railway | Cars, customers, rentals and staff accounts; survives restarts and redeploys |
+| Pocket ID | A separate service: Docker locally (optional), the `pocket-id` service on Railway | Proves who a staff member is with a passkey. CityCar still decides what that person may do |
+
+The pages and the API are two entry points to the same services and the same database, so a rule is enforced once, whichever way a request arrives. The pages call the services directly in the same process; they do not call the JSON API over HTTP.
 
 **Layers**
 
