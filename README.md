@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 197 tests (36 API, 38 workflow screens, 15 customer status page, 1 concurrency, 59 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Deployment target: Railway. This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 197 tests (36 API, 38 workflow screens, 15 customer status page, 1 concurrency, 59 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -342,46 +342,57 @@ In Codespaces, run the same commands and open port 8000 from the **Ports** tab, 
 
 ### Deployment on Railway
 
-Local setup stays the reference for the assessment; Railway is the optional public deployment. The plan has two services in one Railway project. **Status: prepared, not yet deployed** — the steps below have not been run on Railway yet; the app's Railway settings were checked locally (see the end of this section).
+**Live (deployed 30.11):** **<https://car-rental-web-app-production-1a5178a8.up.railway.app>** — staff sign-in at `/login`, customer status at `/status`, API documentation at `/docs`. Passkeys through Pocket ID at <https://pocket-id-production-79903798.up.railway.app>. Local setup stays the reference for the assessment; Railway is the optional public deployment. Staff accounts on the live site are created by the team; ask us for a demo account or use the local setup.
 
 | Service | Source | Volume | Public address |
 |---|---|---|---|
-| `citycar` (this app) | This GitHub repository; start command in [`railpack.json`](railpack.json), Python version in [`.python-version`](.python-version) | `/data` (SQLite file) | `https://<citycar>.up.railway.app` |
-| `pocket-id` | Railway's [Pocket ID template](https://railway.com/deploy/pocket-id-passkey-oidc) (Docker image) | its own volume (passkeys, Pocket ID users) | `https://<pocket-id>.up.railway.app` |
+| `car-rental-web-app` (this app) | This GitHub repository, branch `main`; start command in [`railpack.json`](railpack.json), Python version in [`.python-version`](.python-version) | `/data` (SQLite file) | `https://car-rental-web-app-production-1a5178a8.up.railway.app` |
+| `pocket-id` | Official Docker image `ghcr.io/pocket-id/pocket-id:latest`, unchanged | `/app/data` (passkeys, Pocket ID users) | `https://pocket-id-production-79903798.up.railway.app` |
 
-**Build and start.** Railway builds the app with Railpack: it installs [`requirements.txt`](requirements.txt) on Python 3.13 and starts the command from [`railpack.json`](railpack.json): `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Railpack cannot guess this command, because the app is `app/main.py`, not `main.py` in the project root. Railway sets `PORT`. Two settings live in the dashboard (service → *Settings → Deploy*): **Healthcheck Path** `/health` and one replica. Keep one replica: SQLite allows one writer, and the volume belongs to one instance. (`railway.json` was used until 30.11; Railway stopped reading it, and a redeploy then failed with "No start command detected".)
+**Build and start.** Railway builds the app with Railpack: it installs [`requirements.txt`](requirements.txt) on Python 3.13 and starts the command from [`railpack.json`](railpack.json): `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Railpack cannot guess this command, because the app is `app/main.py`, not `main.py` in the project root. Railway sets `PORT`. In the dashboard (service → *Settings*): **Healthcheck Path** `/health`, one replica. Keep one replica: SQLite allows one writer, and the volume belongs to one instance.
 
-**Variables of the `citycar` service** (Railway → service → Variables; names as in [`.env.example`](.env.example), values never in the repository):
+**Variables of `car-rental-web-app`** (Railway → service → Variables; names as in [`.env.example`](.env.example), values never in the repository; secrets are *sealed*, so the dashboard no longer shows them):
 
 | Variable | Value |
 |---|---|
-| `CARRENTAL_SECRET_KEY` | new random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` — not the local one |
+| `CARRENTAL_SECRET_KEY` | new random value, not the local one: `python3 -c "import secrets; print(secrets.token_urlsafe(48), end='')" \| pbcopy` (sealed) |
 | `CARRENTAL_DB_URL` | `sqlite:////data/carrental.db` (four slashes: absolute path on the volume) |
 | `CARRENTAL_COOKIE_SECURE` | `true` |
-| `CARRENTAL_PUBLIC_URL` | `https://<citycar>.up.railway.app` |
-| `POCKETID_ISSUER` | `https://<pocket-id>.up.railway.app` |
-| `POCKETID_CLIENT_ID`, `POCKETID_CLIENT_SECRET` | from the OIDC client created in Pocket ID |
+| `CARRENTAL_PUBLIC_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` (Railway fills in the service's own address) |
+| `POCKETID_ISSUER` | `https://pocket-id-production-79903798.up.railway.app` (no slash at the end) |
+| `POCKETID_CLIENT_ID`, `POCKETID_CLIENT_SECRET` | from the OIDC client in Pocket ID (secret sealed) |
 
-**Variables of the `pocket-id` service:** `APP_URL=https://<pocket-id>.up.railway.app`, `TRUST_PROXY=true` (Railway's proxy terminates HTTPS) and a fixed `ENCRYPTION_KEY` (`openssl rand -base64 32`). The encryption key must never change, or Pocket ID can no longer read its data.
+**Variables of `pocket-id`:** `APP_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}`, `TRUST_PROXY=true` (Railway's proxy terminates HTTPS), `PORT=1411`, and `ENCRYPTION_KEY` from `openssl rand -base64 32` (sealed). `APP_URL` and `ENCRYPTION_KEY` must never change: passkeys are bound to the address, and the key decrypts Pocket ID's data. Domain generated on port 1411.
 
-**First deployment, in this order**
+**How it was set up, in this order**
 
-1. Create the `pocket-id` service from the template, set its variables, generate its domain, open `https://<pocket-id>.up.railway.app/setup` and register the admin passkey.
-2. In Pocket ID: *OIDC Clients → Add*, callback URL `https://<citycar>.up.railway.app/auth/callback`. Add the staff as Pocket ID users with their email addresses. CityCar refuses an identity whose email Pocket ID marks as not verified; if a passkey sign-in ends on *Not allowed*, check that first.
-3. Create the `citycar` service from this repository, add a volume mounted at `/data`, generate its domain and set the variables above. Deploy.
-4. Fill the database once, in the running container (`railway ssh` into the `citycar` service, or the service's shell in the dashboard):
+1. **CityCar service:** *New Project → Deploy from GitHub repo*, attach a volume at `/data`, generate the domain, set the variables, deploy. The first build fails until `CARRENTAL_SECRET_KEY` is set; the app refuses to start without it.
+2. **Data and first account** in the service's **Console** tab (a shell in the running container). The app's Python is in `/app/.venv`, not on the shell's path; check `echo $CARRENTAL_DB_URL` first, otherwise the data lands in the container instead of the volume:
    ```bash
-   python scripts/seed.py
-   python scripts/create_user.py admin admin --email <admin email in Pocket ID>
-   python scripts/create_user.py marco desk --email <marco's email in Pocket ID>
-   python scripts/create_user.py luca yard --email <luca's email in Pocket ID>
+   /app/.venv/bin/python scripts/seed.py
+   /app/.venv/bin/python scripts/create_user.py admin admin --email <the admin's email in Pocket ID>
    ```
-   Use real Pocket ID emails only for the team; customer data stays the fictional example data.
-5. Check the deployment as in the hosting annex (09A, A8): **open** the URL and the pages load; **complete** sign in with a passkey as `luca` and mark a rental ready; **reject** open `/new-rental` as `luca` → *Not allowed*, and call `GET /rentals` without a token → `401`; **retain** redeploy, then the rental is still ready and the accounts still work.
+3. **Pocket ID service:** *+ Add → Docker Image* `ghcr.io/pocket-id/pocket-id:latest`, volume at `/app/data`, domain on port 1411, variables, deploy. Open `/setup` **at once** (the first visitor becomes Pocket ID's admin) and register the admin passkey with the same email as the CityCar account.
+4. **OIDC client in Pocket ID** (*Administration → OIDC Clients → Add*): name `CityCar Rental`, *Confidential client*, callback `https://car-rental-web-app-production-1a5178a8.up.railway.app/auth/callback`; then *PKCE* on. Three things that blocked the first attempt:
+   - *Access* starts as "selected user groups" with none selected, so nobody can sign in. We chose **All Users**: only people added to Pocket ID can sign in there at all, and CityCar still admits only emails that have a CityCar account.
+   - Pocket ID shows the client secret **only once**, right after creating it. If it was not copied, add a new secret under *Credentials* and delete the old one.
+   - A user's email starts as **unverified** (this Pocket ID sends no emails), and CityCar refuses unverified emails. An admin marks the email as verified under *Users → Edit*.
+5. Put issuer, client ID and secret into CityCar's variables and deploy. The passkey button appears only when all three are set.
 
-**Checked locally with the Railway settings (30.11):** the app reads `PORT`; the sign-in cookie is sent with `Secure`; the passkey redirect to Pocket ID uses `https://<public URL>/auth/callback` with PKCE (S256); data and accounts survive a restart; without `CARRENTAL_SECRET_KEY` the app refuses to start. All tests pass on Python 3.13 after a fresh `pip install -r requirements.txt`; GitHub Actions repeats this on every push. In Railway's service settings, *Wait for CI* makes a deployment wait until these tests have passed.
+**Checked on the live site (30.11)**, following the hosting annex (09A, A8):
 
-**Known limits of this setup.** A copy of the SQLite file is not a backup: download it from the volume before larger changes. The Railway URLs are long and generated; a custom domain is optional.
+| Check | How | Result |
+|---|---|---|
+| **Open** | Start, status, login and `/docs` pages; `/health` | All `200`; `/health` answers `{"status":"ok"}` |
+| **Complete** | Admin signs in with a password, then with a **passkey** through Pocket ID; status page with `R-104` and `Keller` | Both sign-ins land on CityCar as `admin`; status shows "Ready" |
+| **Reject** | `/overview` without sign-in; `GET /rentals` without token; status page with `R-104` and the wrong last name; a password under 15 characters for a new account | Redirect to `/login` over https; `401`; "No rental matches…"; refused |
+| **Retain** | Two new deployments (code change and settings change), then status page and admin sign-in again | R-104, R-105 and the admin account still there |
+| **Security settings** | Response headers of `/` | Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, `no-store`, and `Strict-Transport-Security` (HTTPS only) |
+| **Passkey redirect** | `/login/passkey` | To Pocket ID's `/authorize` with the registered https callback, PKCE `S256`, `state` and `nonce` |
+
+**What went wrong, and the fix.** A redeploy failed with *"No start command detected"*: Railway stopped reading the start command from `railway.json` (deprecated), and Railpack only guesses a FastAPI command for `main.py` in the project root. The visitors never noticed — Railway keeps the previous deployment running when a build fails — and the data on the volume was unaffected. Fix: the start command moved to [`railpack.json`](railpack.json), the health check path to the dashboard, and [`tests/test_deploy_config.py`](tests/test_deploy_config.py) keeps the start command in the repository.
+
+**Known limits of this setup.** A copy of the SQLite file is not a backup: download it from the volume before larger changes. The Railway addresses are long and generated; a custom domain is optional. Pocket ID uses the `latest` image, so a redeploy may bring a new Pocket ID version.
 
 ### Record what you checked
 
@@ -608,7 +619,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - Signing out deletes the cookie, but a token that was copied stays valid until it expires (60 minutes); there is no server-side revocation list. Changing the role or deleting the account takes effect at once.
 - The failed-sign-in limit is kept in memory in one process: it resets when the app restarts and would need a shared store with several instances. It counts per username, so someone trying one password against many usernames is not slowed down. Railway runs one instance.
 - The sign-in form itself carries no CSRF token; a forged sign-in could only sign someone into an account the attacker already knows the password for.
-- The passkey sign-in has been tested with a stand-in for Pocket ID, not yet with a running Pocket ID; `docker-compose.pocketid.yml` is not yet verified.
+- The passkey sign-in is tested automatically with a stand-in for Pocket ID and was checked by hand against the live Pocket ID on Railway (30.11). The local [`docker-compose.pocketid.yml`](docker-compose.pocketid.yml) has not been run.
 - Passkey-only staff cannot get an API token; the API uses password accounts.
 - The customer status page needs the rental number and the last name (rule 9). Someone who knows a customer's last name could still try rental numbers one after another; there is no attempt limit on this page. It shows only the car and dates, never the licence.
 - Pickup dates in the past are accepted. The example data and the API tests use past dates, so a rule needs a decision on how to keep them.
