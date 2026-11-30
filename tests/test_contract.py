@@ -19,7 +19,7 @@ CONTRACT_FILE = PROJECT_ROOT / "docs" / "openapi.json"
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 
 EXPECTED_OPERATIONS = {
-    "issueToken", "checkHealth",
+    "issueToken", "readCurrentUser", "checkHealth",
     "listCars", "listAvailableCars", "readCar", "createCar", "replaceCar", "deleteCar",
     "listCustomers", "readCustomer", "createCustomer", "replaceCustomer", "deleteCustomer",
     "listRentals", "readRental", "createRental", "replaceRental", "deleteRental",
@@ -86,10 +86,15 @@ def test_every_documented_error_has_the_error_schema():
                 assert schema["$ref"].endswith("/ErrorOut"), f"{method} {path} {code}"
 
 
+NO_PERMISSION_NEEDED = {"readCurrentUser"}  # any signed-in staff member, so never 403
+
+
 def test_protected_operations_document_401_and_403():
     for path, method, op in _operations(app.openapi()):
         if op.get("security"):
-            assert {"401", "403"} <= set(op["responses"]), f"{method} {path}"
+            assert "401" in op["responses"], f"{method} {path}"
+            if op["operationId"] not in NO_PERMISSION_NEEDED:
+                assert "403" in op["responses"], f"{method} {path}"
 
 
 @pytest.mark.parametrize("method, path, expected", [

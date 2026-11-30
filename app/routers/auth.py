@@ -16,12 +16,12 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import oidc
 from app.accounts import AccountService
 from app.api_docs import error
-from app.auth import optional_page_user, require_form, safe_next
+from app.auth import optional_page_user, require_api, require_form, safe_next
 from app.dependencies import get_account_service
 from app.rate_limit import TOO_MANY_ATTEMPTS, WINDOW_SECONDS, LoginLimiter
 from app.security import COOKIE_NAME, Principal, create_access_token
@@ -55,6 +55,16 @@ def _check_password(accounts: AccountService, limiter: LoginLimiter,
     else:
         limiter.record_success(username)
     return principal
+
+
+class MeOut(BaseModel):
+    """Who the Bearer token belongs to and what the role may do. Read from the
+    database on every request, so a changed role shows at once."""
+
+    username: str = Field(examples=["marco"])
+    role: str = Field(examples=["desk"])
+    permissions: list[str] = Field(examples=[["customers:read", "rentals:create",
+                                              "rentals:handover", "rentals:read"]])
 
 
 class TokenOut(BaseModel):
@@ -177,3 +187,11 @@ def issue_token(form: OAuth2PasswordRequestForm = Depends(),
     minutes = get_auth_settings().token_minutes
     return TokenOut(access_token=create_access_token(principal.username),
                     expires_in=minutes * 60)
+
+
+@api.get("/auth/me", operation_id="readCurrentUser", response_model=MeOut,
+         responses={401: error("Missing, invalid or expired Bearer token")})
+def read_current_user(user: Principal = Depends(require_api(None))):
+    """The signed-in staff member's username, role and permissions. Useful to
+    check which token is active before trying a protected operation."""
+    return MeOut(username=user.username, role=user.role, permissions=sorted(user.permissions))
