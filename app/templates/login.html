@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set active = "login" %}
+{% block title %}Staff sign in{% endblock %}
+{% block content %}
+<div class="cc-panel cc-narrow">
+  <h1>Staff sign in</h1>
+
+  {% if error %}
+  <div class="cc-error my-3" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if passkey_enabled %}
+  <p class="text-muted-cc">Use the passkey on your phone or computer. No password needed.</p>
+  <a class="btn btn-cc w-100" href="/login/passkey?next={{ next | urlencode }}">Sign in with a passkey</a>
+  <div class="cc-divider" aria-hidden="true">or</div>
+  {% endif %}
+
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="mb-3">
+      <label class="form-label" for="username">Username</label>
+      <input id="username" name="username" class="form-control" required maxlength="50"
+             autocomplete="username" value="{{ username or '' }}">
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="password">Password</label>
+      <input id="password" name="password" type="password" class="form-control" required
+             maxlength="200" autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn {% if passkey_enabled %}btn-cc-ghost{% else %}btn-cc{% endif %} w-100">
+      Sign in with password
+    </button>
+  </form>
+
+  <p class="text-muted-cc mt-4 mb-0">Customer? <a href="/status">Check your rental status</a> — no account needed.</p>
+</div>
+{% endblock %}

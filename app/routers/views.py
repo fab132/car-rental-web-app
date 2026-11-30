@@ -4,6 +4,10 @@ These routes call the same service layer as the JSON API; they add no new
 business rules. They are left out of the OpenAPI schema, which documents only
 the API under /cars, /customers and /rentals.
 
+Access (app/auth.py, policy in app/security.py): the home page and the
+customer status page are public; each staff screen needs its permission, and
+each form that changes data also needs the CSRF token from the page.
+
 Errors from the services are shown on the page (an error banner or a form
 message) instead of the API's JSON error body.
 """
@@ -14,25 +18,14 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
+from app.auth import optional_page_user, require_form, require_page
 from app.dependencies import get_car_service, get_customer_service, get_rental_service
 from app.errors import ConflictError, NotFoundError
 from app.models import BookingIn, Category, CustomerIn, RentalStatus, RentalUpdate
 from app.services import CarService, CustomerService, RentalService
-from app.settings import TEMPLATES_DIR
-
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
-
-
-def _fmt_date(value) -> str:
-    if isinstance(value, str):
-        return date.fromisoformat(value).strftime("%d.%m.%Y")
-    return value.strftime("%d.%m.%Y")
-
-
-templates.env.filters["fmtdate"] = _fmt_date
+from app.templating import render
 
 router = APIRouter(tags=["views"], include_in_schema=False)
 
@@ -49,7 +42,7 @@ FIELD_LABELS = {
 
 
 def _render(request: Request, name: str, context: dict) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, context)
+    return render(request, name, context)
 
 
 def _redirect(path: str, **params: str) -> RedirectResponse:
@@ -84,14 +77,16 @@ def _change_status(rental_svc: RentalService, rental_number: str,
 
 # ---- home ----
 
-@router.get("/", response_class=HTMLResponse)
+@router.get("/", response_class=HTMLResponse,
+            dependencies=[Depends(optional_page_user)])
 def home(request: Request):
     return _render(request, "home.html", {"active": "home"})
 
 
 # ---- overview — Marco hands over keys ----
 
-@router.get("/overview", response_class=HTMLResponse)
+@router.get("/overview", response_class=HTMLResponse,
+            dependencies=[Depends(require_page("rentals:handover"))])
 def overview(
     request: Request,
     note: str | None = None,
@@ -110,7 +105,8 @@ def overview(
     })
 
 
-@router.post("/overview/{rental_number}/handover")
+@router.post("/overview/{rental_number}/handover",
+            dependencies=[Depends(require_form("rentals:handover"))])
 def handover(rental_number: str, rental_svc: RentalService = Depends(get_rental_service)):
     try:
         _change_status(rental_svc, rental_number, "handed_over")
@@ -121,7 +117,8 @@ def handover(rental_number: str, rental_svc: RentalService = Depends(get_rental_
 
 # ---- yard queue — Luca fetches cars ----
 
-@router.get("/queue", response_class=HTMLResponse)
+@router.get("/queue", response_class=HTMLResponse,
+            dependencies=[Depends(require_page("rentals:prepare"))])
 def yard_queue(
     request: Request,
     note: str | None = None,
@@ -140,7 +137,8 @@ def yard_queue(
     })
 
 
-@router.get("/queue/{rental_number}", response_class=HTMLResponse)
+@router.get("/queue/{rental_number}", response_class=HTMLResponse,
+            dependencies=[Depends(require_page("rentals:prepare"))])
 def rental_detail(
     rental_number: str,
     request: Request,
@@ -160,7 +158,8 @@ def rental_detail(
     })
 
 
-@router.post("/queue/{rental_number}/ready")
+@router.post("/queue/{rental_number}/ready",
+            dependencies=[Depends(require_form("rentals:prepare"))])
 def mark_ready(rental_number: str, rental_svc: RentalService = Depends(get_rental_service)):
     try:
         _change_status(rental_svc, rental_number, "ready")
@@ -171,12 +170,14 @@ def mark_ready(rental_number: str, rental_svc: RentalService = Depends(get_renta
 
 # ---- new rental — Marco creates a rental ----
 
-@router.get("/new-rental", response_class=HTMLResponse)
+@router.get("/new-rental", response_class=HTMLResponse,
+            dependencies=[Depends(require_page("rentals:create"))])
 def new_rental_form(request: Request):
     return _render(request, "new_rental.html", {"active": "new-rental"})
 
 
-@router.post("/new-rental", response_class=HTMLResponse)
+@router.post("/new-rental", response_class=HTMLResponse,
+            dependencies=[Depends(require_form("rentals:create"))])
 def new_rental_post(
     request: Request,
     name: str = Form(...),
@@ -238,7 +239,8 @@ def new_rental_post(
     return RedirectResponse(f"/new-rental/done/{rental.rental_number}", status_code=303)
 
 
-@router.get("/new-rental/done/{rental_number}", response_class=HTMLResponse)
+@router.get("/new-rental/done/{rental_number}", response_class=HTMLResponse,
+            dependencies=[Depends(require_page("rentals:create"))])
 def rental_created(
     rental_number: str,
     request: Request,

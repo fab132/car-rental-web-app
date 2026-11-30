@@ -16,10 +16,27 @@
     <a class="cc-logo" href="/"><span class="mark">CC</span>CityCar</a>
     <nav class="cc-tabs" aria-label="Main">
       <a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>Home</a>
+      {% if user and user.can("rentals:create") %}
       <a href="/new-rental" {% if active == 'new-rental' %}aria-current="page"{% endif %}>New rental</a>
+      {% endif %}
+      {% if user and user.can("rentals:handover") %}
       <a href="/overview" {% if active == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+      {% endif %}
+      {% if user and user.can("rentals:prepare") %}
       <a href="/queue" {% if active == 'queue' %}aria-current="page"{% endif %}>Yard queue</a>
+      {% endif %}
     </nav>
+    <div class="cc-account">
+      {% if user %}
+      <span class="cc-account-name">{{ user.username }} · {{ user.role }}</span>
+      <form method="post" action="/logout" class="d-inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn btn-cc-ghost btn-sm">Sign out</button>
+      </form>
+      {% elif active != 'login' %}
+      <a class="btn btn-cc-ghost btn-sm" href="/login">Staff sign in</a>
+      {% endif %}
+    </div>
   </div>
 </header>
 <main class="cc-main">

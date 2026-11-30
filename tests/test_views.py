@@ -30,14 +30,14 @@ def test_html_routes_are_not_in_the_api_contract(client):
 # ---- yard queue and overview ----
 
 def test_mark_ready_moves_rental_out_of_the_queue(client):
-    response = client.post("/queue/R-105/ready")
+    response = client.post("/queue/R-105/ready", data={"csrf": client.csrf})
     assert response.status_code == 200
     assert "R-105 marked ready" in response.text
     assert client.get("/rentals/R-105").json()["status"] == "ready"
 
 
 def test_mark_ready_on_handed_over_rental_shows_error(client):
-    response = client.post("/queue/R-103/ready")
+    response = client.post("/queue/R-103/ready", data={"csrf": client.csrf})
     assert response.status_code == 200
     assert "handed over and cannot change" in response.text
     assert client.get("/rentals/R-103").json()["status"] == "handed_over"
@@ -56,13 +56,13 @@ def test_unknown_queue_rental_shows_error(client):
 
 
 def test_hand_over_ready_rental(client):
-    response = client.post("/overview/R-104/handover")
+    response = client.post("/overview/R-104/handover", data={"csrf": client.csrf})
     assert "R-104 handed over" in response.text
     assert client.get("/rentals/R-104").json()["status"] == "handed_over"
 
 
 def test_hand_over_requested_rental_shows_error(client):
-    response = client.post("/overview/R-105/handover")
+    response = client.post("/overview/R-105/handover", data={"csrf": client.csrf})
     assert response.status_code == 200
     assert "Status cannot change from requested to handed_over" in response.text
     assert client.get("/rentals/R-105").json()["status"] == "requested"
@@ -71,13 +71,13 @@ def test_hand_over_requested_rental_shows_error(client):
 # ---- new rental ----
 
 def test_search_lists_free_cars_in_category(client):
-    response = client.post("/new-rental", data=NEW_RENTAL)
+    response = client.post("/new-rental", data={**NEW_RENTAL, "csrf": client.csrf})
     assert "Octavia" in response.text
     assert "Golf" not in response.text
 
 
 def test_create_rental_for_new_customer(client):
-    response = client.post("/new-rental", data={**NEW_RENTAL, "step": "create", "car_id": "3"})
+    response = client.post("/new-rental", data={**NEW_RENTAL, "csrf": client.csrf, "step": "create", "car_id": "3"})
     assert response.status_code == 200
     assert "R-106 created for Lea Brunner" in response.text
     customers = client.get("/customers").json()
@@ -87,7 +87,7 @@ def test_create_rental_for_new_customer(client):
 def test_returning_customer_is_reused(client):
     data = {**NEW_RENTAL, "name": "Nina Keller", "licence_number": "ch 1234567",
             "step": "create", "car_id": "3"}
-    client.post("/new-rental", data=data)
+    client.post("/new-rental", data={**data, "csrf": client.csrf})
     assert len(client.get("/customers").json()) == 4
     assert client.get("/rentals/R-106").json()["customer_id"] == 1
 
@@ -95,7 +95,7 @@ def test_returning_customer_is_reused(client):
 def test_returning_customer_name_ignores_case_and_extra_spaces(client):
     data = {**NEW_RENTAL, "name": "  nina   KELLER ", "licence_number": "CH 1234567",
             "step": "create", "car_id": "3"}
-    client.post("/new-rental", data=data)
+    client.post("/new-rental", data={**data, "csrf": client.csrf})
     assert len(client.get("/customers").json()) == 4
     assert client.get("/rentals/R-106").json()["customer_id"] == 1
 
@@ -104,7 +104,7 @@ def test_name_not_matching_licence_shows_error_and_stores_nothing(client):
     # CH 1234567 belongs to Nina Keller in the example data.
     data = {**NEW_RENTAL, "name": "Lea Brunner", "licence_number": "CH 1234567",
             "step": "create", "car_id": "3"}
-    response = client.post("/new-rental", data=data)
+    response = client.post("/new-rental", data={**data, "csrf": client.csrf})
     assert response.status_code == 200
     assert "Licence CH 1234567 is registered to a different name" in response.text
     assert 'value="Lea Brunner"' in response.text  # Marco's input stays in the form
@@ -117,7 +117,7 @@ def test_conflicting_booking_shows_error_and_stores_nothing(client):
     # Car 1 is rented as R-104 from 24 to 27 September.
     data = {**NEW_RENTAL, "pickup_date": "2026-09-25", "return_date": "2026-09-26",
             "category": "compact", "step": "create", "car_id": "1"}
-    response = client.post("/new-rental", data=data)
+    response = client.post("/new-rental", data={**data, "csrf": client.csrf})
     assert response.status_code == 200
     assert "already rented in this period" in response.text
     assert len(client.get("/customers").json()) == 4
@@ -130,19 +130,19 @@ def test_conflicting_booking_shows_error_and_stores_nothing(client):
 ])
 def test_invalid_input_shows_form_error(client, field, value, message):
     data = {**NEW_RENTAL, field: value, "step": "create", "car_id": "3"}
-    response = client.post("/new-rental", data=data)
+    response = client.post("/new-rental", data={**data, "csrf": client.csrf})
     assert response.status_code == 200
     assert message in response.text
     assert len(client.get("/rentals").json()) == 4
 
 
 def test_return_before_pickup_shows_form_error(client):
-    response = client.post("/new-rental", data={**NEW_RENTAL, "return_date": "2026-11-30"})
+    response = client.post("/new-rental", data={**NEW_RENTAL, "csrf": client.csrf, "return_date": "2026-11-30"})
     assert "Return date must be after pickup date." in response.text
 
 
 def test_unknown_category_shows_form_error(client):
-    response = client.post("/new-rental", data={**NEW_RENTAL, "category": "bus"})
+    response = client.post("/new-rental", data={**NEW_RENTAL, "csrf": client.csrf, "category": "bus"})
     assert response.status_code == 200
     assert "Choose a car category." in response.text
 

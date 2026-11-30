@@ -1,19 +1,50 @@
 """Every test gets a fresh in-memory SQLite database, seeded from
-data/examples/, so tests never touch the production database and never
-depend on each other."""
+data/examples/ plus fictional staff accounts, so tests never touch the
+production database and never depend on each other.
+
+Fixtures:
+- anon: a visitor without credentials.
+- client: the admin, signed in with a browser cookie and a Bearer token, so
+  existing tests can use every page and API route. client.csrf holds the form
+  token that state-changing pages require.
+- signed_in(username): any other staff account, signed in the same way.
+"""
 
 import json
+import os
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+# Settings are read when the app is imported, so set them first.
+# Fictional values for tests only; real values come from the environment.
+os.environ["CARRENTAL_SECRET_KEY"] = "test-only-secret-key-0123456789-abcdefghijklmnop"
+os.environ["POCKETID_ISSUER"] = "http://pocketid.test"
+os.environ["POCKETID_CLIENT_ID"] = "citycar-test"
+os.environ["POCKETID_CLIENT_SECRET"] = "test-only-client-secret"
+os.environ.pop("CARRENTAL_PUBLIC_URL", None)
+os.environ.pop("CARRENTAL_COOKIE_SECURE", None)
 
-from app.database import make_engine
-from app.dependencies import get_session
-from app.main import app
-from app.orm_models import CarRow, CustomerRow, RentalRow
-from app.settings import EXAMPLES_DIR
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+from app.database import make_engine  # noqa: E402
+from app.dependencies import get_session  # noqa: E402
+from app.main import app  # noqa: E402
+from app.orm_models import CarRow, CustomerRow, RentalRow, UserRow  # noqa: E402
+from app.security import COOKIE_NAME, csrf_token_for, decode_access_token, hash_password  # noqa: E402
+from app.settings import EXAMPLES_DIR  # noqa: E402
+
+TEST_PASSWORD = "fictional-test-password"
+
+# username -> (role, email, has a password?)
+STAFF = {
+    "marco": ("desk", "marco@citycar.test", True),
+    "luca": ("yard", "luca@citycar.test", True),
+    "admin": ("admin", "admin@citycar.test", True),
+    "pia": ("yard", "pia@citycar.test", False),  # passkey-only (Pocket ID)
+}
+
+_PASSWORD_HASH = hash_password(TEST_PASSWORD)  # hashing is slow; do it once
 
 
 def _make_test_engine():
@@ -33,11 +64,26 @@ def _seed(session) -> None:
         session.add(CustomerRow(**c))
     for r in rentals:
         session.add(RentalRow(**r))
+    for username, (role, email, has_password) in STAFF.items():
+        session.add(UserRow(username=username, role=role, email=email,
+                            password_hash=_PASSWORD_HASH if has_password else None))
     session.commit()
 
 
+def sign_in(client: TestClient, username: str) -> TestClient:
+    """Sign in through the login form and the token endpoint, as a user would."""
+    page = client.post("/login", data={"username": username, "password": TEST_PASSWORD},
+                       follow_redirects=False)
+    assert page.status_code == 303, page.text
+    token = client.post("/auth/token", data={"username": username, "password": TEST_PASSWORD})
+    assert token.status_code == 200, token.text
+    client.headers["Authorization"] = f"Bearer {token.json()['access_token']}"
+    client.csrf = csrf_token_for(decode_access_token(client.cookies[COOKIE_NAME]))
+    return client
+
+
 @pytest.fixture
-def client():
+def anon():
     engine = _make_test_engine()
     TestSession = sessionmaker(autocommit=False, autoflush=True, bind=engine)
 
@@ -60,6 +106,20 @@ def client():
     yield TestClient(app)
     app.dependency_overrides.clear()
     engine.dispose()
+
+
+@pytest.fixture
+def signed_in(anon):
+    """Factory: signed_in("luca") returns a separate client signed in as luca."""
+    def _signed_in(username: str) -> TestClient:
+        return sign_in(TestClient(app), username)
+    return _signed_in
+
+
+@pytest.fixture
+def client(anon):
+    # A separate client, so a test can use anon and client side by side.
+    return sign_in(TestClient(app), "admin")
 
 
 @pytest.fixture

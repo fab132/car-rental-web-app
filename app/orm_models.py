@@ -1,6 +1,7 @@
 """SQLAlchemy ORM table definitions.
 
-Three tables matching the domain: cars, customers, rentals.
+Three tables matching the domain: cars, customers, rentals; plus users for
+staff sign-in and roles.
 Row classes are only used inside repository.py; the rest of the application
 works with plain dicts and Pydantic models as before.
 
@@ -50,3 +51,18 @@ class RentalRow(Base):
     return_date: Mapped[str] = mapped_column(String(10), nullable=False)
     pickup_time: Mapped[str] = mapped_column(String(5), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="requested")
+
+
+class UserRow(Base):
+    """A staff account. The role decides the permissions (app/security.py).
+
+    password_hash is empty for passkey-only accounts that sign in through
+    Pocket ID; those are matched by email. Emails are stored in lower case.
+    """
+
+    __tablename__ = "users"
+
+    username: Mapped[str] = mapped_column(String(50), primary_key=True)
+    role: Mapped[str] = mapped_column(String(10), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)

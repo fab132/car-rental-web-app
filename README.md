@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** Milestone 3 ready for the coaching on 16 November: Jinja2 workflow screens for all three workflows (Marco, Luca, Nina) served by FastAPI, backed by SQLite. API contract unchanged; 63 tests (36 API, 26 workflow screens, 1 concurrency). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 122 tests (36 API, 26 workflow screens, 1 concurrency, 59 sign-in and access checks). Deployment target: Railway. This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -188,7 +188,7 @@ Following the coaching feedback, the first implementation step was an admin API 
 - **User goal supported:** the API holds the data behind all three workflows: Marco creates a rental, Luca works the yard queue and marks it ready, Nina reads its status. The sample data is in [`data/examples/`](data/examples/).
 - **Working:** all 16 endpoints listed below, implemented and covered by the 36 API tests.
 - **Partly implemented:** `POST /rentals` only accepts an existing `customer_id`. Creating a customer together with a rental exists in `RentalService.book`, which only the New rental screen uses.
-- **Still planned:** login and access checks; every endpoint is open for now.
+- **Access checks:** every endpoint except `/health` needs a Bearer token and the right permission; see [Security and access](#security-and-access).
 - **Changed from the design draft or after the first coaching:** an admin API with full CRUD came first, as agreed at the first coaching. Storage moved from JSON files to SQLite. A `ready -> requested` status change was added so a wrong *Ready* can be undone. The proposed customer fields on a rental became a `customer_id` reference.
 
 #### Current workflow and frontend choice
@@ -225,7 +225,7 @@ Form posts answer with a `303` redirect to the updated page (post/redirect/get),
 | Connected | Create rental, mark ready and hand over save to SQLite; the status page reads the saved rental |
 | Simulated | Nothing in the running application. The clickable prototype in [`docs/prototype/`](docs/prototype/) remains a design artefact and saves nothing |
 | Incomplete | No page links to Nina's status page, so she has to open `/status` directly, although the design reaches it from her confirmation. Marco has no customer search. Undoing a wrong *Ready* (`ready -> requested`) is only possible through the API |
-| Planned | Login and access checks, after the security class |
+| Planned | Deployment on Railway (prepared, see [Deployment on Railway](#deployment-on-railway)); customer status lookup with the last name (waiting for the coaching decision) |
 
 ### Trace one API operation and one interaction
 
@@ -265,22 +265,71 @@ Run all commands from the repository root (`car-rental-web-app/`):
 python3 -m venv .venv
 source .venv/bin/activate         # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env              # then set CARRENTAL_SECRET_KEY in .env (command in the file)
 python scripts/seed.py            # load data/examples/ into data/carrental.db (safe to re-run)
-uvicorn app.main:app --reload     # keep this running
+python scripts/create_user.py admin admin     # asks for a password (at least 12 characters)
+python scripts/create_user.py marco desk      # optional: one account per role
+python scripts/create_user.py luca yard
+uvicorn app.main:app --reload --env-file .env # keep this running
 ```
+
+The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed into the script and stored only as hashes; they are never in the repository. Passkey sign-in is optional locally: see [Passkeys with Pocket ID](#passkeys-with-pocket-id).
 
 | What | Where |
 |---|---|
-| Staff screens (browser entry point) | `http://127.0.0.1:8000` |
-| Customer status page | `http://127.0.0.1:8000/status` |
-| API documentation (Swagger UI) | `http://127.0.0.1:8000/docs` |
-| Tests, in a second terminal with the environment activated | `pytest` (63 tests) |
+| Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
+| Customer status page (public) | `http://localhost:8000/status` |
+| API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
+| Tests, in a second terminal with the environment activated | `pytest` (122 tests; no `.env` needed) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
 **Sample data.** The app stores its data in the SQLite file `data/carrental.db`, created empty on first start; `scripts/seed.py` fills it with the fictional example data, so the JSON files in the repository never change. Without the seed step the app starts with no cars, customers or rentals. To reset, delete `data/carrental.db` and run the seed script again. Set `CARRENTAL_DB_URL` to use another database file. Tests use a fresh in-memory database and never touch `data/carrental.db`.
 
-**Check a saved result.** Read it back with `GET /rentals/{rental_number}` in `/docs`, or open `data/carrental.db` with a SQLite viewer. No credentials are needed or stored.
+**Check a saved result.** Read it back with `GET /rentals/{rental_number}` in `/docs` after **Authorize**, or open `data/carrental.db` with a SQLite viewer.
+
+### Deployment on Railway
+
+Local setup stays the reference for the assessment; Railway is the optional public deployment. The plan has two services in one Railway project. **Status: prepared, not yet deployed** — the steps below have not been run on Railway yet; the app's Railway settings were checked locally (see the end of this section).
+
+| Service | Source | Volume | Public address |
+|---|---|---|---|
+| `citycar` (this app) | This GitHub repository; settings in [`railway.json`](railway.json), Python version in [`.python-version`](.python-version) | `/data` (SQLite file) | `https://<citycar>.up.railway.app` |
+| `pocket-id` | Railway's [Pocket ID template](https://railway.com/deploy/pocket-id-passkey-oidc) (Docker image) | its own volume (passkeys, Pocket ID users) | `https://<pocket-id>.up.railway.app` |
+
+**Build and start.** Railway installs [`requirements.txt`](requirements.txt) on Python 3.13 and runs the start command from `railway.json`: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Railway sets `PORT`; the health check calls `/health`. Keep one replica: SQLite allows one writer, and the volume belongs to one instance.
+
+**Variables of the `citycar` service** (Railway → service → Variables; names as in [`.env.example`](.env.example), values never in the repository):
+
+| Variable | Value |
+|---|---|
+| `CARRENTAL_SECRET_KEY` | new random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` — not the local one |
+| `CARRENTAL_DB_URL` | `sqlite:////data/carrental.db` (four slashes: absolute path on the volume) |
+| `CARRENTAL_COOKIE_SECURE` | `true` |
+| `CARRENTAL_PUBLIC_URL` | `https://<citycar>.up.railway.app` |
+| `POCKETID_ISSUER` | `https://<pocket-id>.up.railway.app` |
+| `POCKETID_CLIENT_ID`, `POCKETID_CLIENT_SECRET` | from the OIDC client created in Pocket ID |
+
+**Variables of the `pocket-id` service:** `APP_URL=https://<pocket-id>.up.railway.app`, `TRUST_PROXY=true` (Railway's proxy terminates HTTPS) and a fixed `ENCRYPTION_KEY` (`openssl rand -base64 32`). The encryption key must never change, or Pocket ID can no longer read its data.
+
+**First deployment, in this order**
+
+1. Create the `pocket-id` service from the template, set its variables, generate its domain, open `https://<pocket-id>.up.railway.app/setup` and register the admin passkey.
+2. In Pocket ID: *OIDC Clients → Add*, callback URL `https://<citycar>.up.railway.app/auth/callback`. Add the staff as Pocket ID users with their email addresses. CityCar refuses an identity whose email Pocket ID marks as not verified; if a passkey sign-in ends on *Not allowed*, check that first.
+3. Create the `citycar` service from this repository, add a volume mounted at `/data`, generate its domain and set the variables above. Deploy.
+4. Fill the database once, in the running container (`railway ssh` into the `citycar` service, or the service's shell in the dashboard):
+   ```bash
+   python scripts/seed.py
+   python scripts/create_user.py admin admin --email <admin email in Pocket ID>
+   python scripts/create_user.py marco desk --email <marco's email in Pocket ID>
+   python scripts/create_user.py luca yard --email <luca's email in Pocket ID>
+   ```
+   Use real Pocket ID emails only for the team; customer data stays the fictional example data.
+5. Check the deployment as in the hosting annex (09A, A8): **open** the URL and the pages load; **complete** sign in with a passkey as `luca` and mark a rental ready; **reject** open `/new-rental` as `luca` → *Not allowed*, and call `GET /rentals` without a token → `401`; **retain** redeploy, then the rental is still ready and the accounts still work.
+
+**Checked locally with the Railway settings (30.11):** the app reads `PORT`; the sign-in cookie is sent with `Secure`; the passkey redirect to Pocket ID uses `https://<public URL>/auth/callback` with PKCE (S256); data and accounts survive a restart; without `CARRENTAL_SECRET_KEY` the app refuses to start. All 122 tests pass on Python 3.13 after a fresh `pip install -r requirements.txt`.
+
+**Known limits of this setup.** A copy of the SQLite file is not a backup: download it from the volume before larger changes. The Railway URLs are long and generated; a custom domain is optional.
 
 ### Record what you checked
 
@@ -354,6 +403,7 @@ Setup as in "Run the current version", on a freshly seeded database, so the next
 | Service | [`app/services.py`](app/services.py) | Business rules that need stored data: free car, unique plate and licence, status changes, delete protection |
 | Persistence | [`app/repository.py`](app/repository.py), [`app/orm_models.py`](app/orm_models.py), [`app/database.py`](app/database.py) | SQLAlchemy repositories, table mappings and the engine; the only modules that know about the database |
 | Wiring | [`app/dependencies.py`](app/dependencies.py) | Builds services and repositories with `Depends`; one session per request, committed on success and rolled back on error; tests swap the session here |
+| Access | [`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py), [`app/accounts.py`](app/accounts.py), [`app/oidc.py`](app/oidc.py) | Who is signed in, which role they have and whether it allows the action; checked before the route calls a service |
 
 **Endpoints**
 
@@ -399,9 +449,58 @@ The full contract with request and response schemas is generated by FastAPI at `
 | Unknown request fields are rejected | Catches typos like `pickupdate` as 422 instead of silently dropping them. |
 | Each test gets a fresh in-memory database seeded from the example data | Tests never touch `data/carrental.db` and never depend on each other's order. |
 
+### Security and access
+
+**Protected actions and policy.** The role is stored in the `users` table and assigned with `scripts/create_user.py`; the browser never chooses it. The policy is one table in [`app/security.py`](app/security.py) (`ROLE_PERMISSIONS`):
+
+| Role | Who | Permissions | Screens | API |
+|---|---|---|---|---|
+| Visitor | Nina, anyone | none | `/`, `/status`, `/login` | `/health` |
+| `desk` | Marco | `rentals:read`, `rentals:create`, `rentals:handover`, `customers:read` | New rental, Overview, hand over | read cars, customers, rentals; `POST /rentals` |
+| `yard` | Luca | `rentals:read`, `rentals:prepare` | Yard queue, mark ready | read cars and rentals (no customer data) |
+| `admin` | branch manager | all of the above and `admin:write` | all screens | everything, including create, change and delete of cars, customers and rentals |
+
+**How a request is checked.** *identity → account and role → permission → service.* A denied request is stopped in a FastAPI dependency before the route body runs, so the service is never called and nothing is saved.
+
+| Step | Pages | API |
+|---|---|---|
+| Sign in | Passkey through Pocket ID (`/login/passkey`) or password form (`POST /login`) | `POST /auth/token` with username and password (OAuth2 password form; the **Authorize** button in `/docs`) |
+| Credential afterwards | The app's own signed JWT (HS256, 60 min) in an `HttpOnly`, `SameSite=Lax` cookie, `Secure` on Railway | The same JWT in `Authorization: Bearer <token>` |
+| Token check | Signature, algorithm, issuer, audience, expiry ([`decode_access_token`](app/security.py)) | Same |
+| Account and role | Read from the database on every request, so a changed role or a deleted account takes effect at once | Same |
+| No or invalid credential | Redirect to `/login?next=…` | `401` with `WWW-Authenticate: Bearer` |
+| Missing permission | `403` page "Not allowed" | `403` |
+| Form that changes data | Also needs the CSRF token the page put in the form (HMAC of the token id), otherwise `403` | Not needed: browsers do not attach a Bearer header by themselves |
+
+**Passkeys with Pocket ID.** [Pocket ID](https://pocket-id.org) is a small self-hosted OpenID Connect provider that signs people in only with passkeys. CityCar uses the Authorization Code flow with PKCE (S256) through Authlib ([`app/oidc.py`](app/oidc.py)): Authlib checks the ID token's signature, issuer, audience, expiry and nonce; the app then looks up the local account with the same email ([`AccountService.principal_for_identity`](app/accounts.py)) and issues its own token. A person with a valid passkey but no CityCar account gets no access: Pocket ID decides *who* someone is, CityCar decides *what they may do* (lecture 08, slide 46). Pocket ID's own tokens are not stored.
+
+To try it locally: start Pocket ID with [`docker-compose.pocketid.yml`](docker-compose.pocketid.yml), create an OIDC client with the callback URL `http://localhost:8000/auth/callback`, put its ID and secret into `.env`, and create the staff account with the same email, e.g. `python scripts/create_user.py pia yard --email pia@example.com --passkey-only`. Use `localhost`, not `127.0.0.1`, because passkeys are bound to the host name. Without Pocket ID settings the passkey button is hidden and password sign-in works as before.
+
+**Secrets.** All secrets come from environment variables ([`.env.example`](.env.example) lists the names, `.env` is git-ignored; on Railway they are service variables). Passwords are hashed with Argon2 (`pwdlib`) and checked with `verify()`. An unknown username takes as long to reject as a wrong password. Sign-in events are logged without passwords or tokens.
+
+**Other controls.** Database access goes through SQLAlchemy expressions with bound parameters; no SQL is built from input. After sign-in the app only redirects to its own paths (`safe_next`), never to another site. There is no CORS configuration because the pages and the API share one origin.
+
+**Reproducible checks.** [`tests/test_auth.py`](tests/test_auth.py) and [`tests/test_accounts.py`](tests/test_accounts.py), run with `pytest`. Every rejected case also checks that the stored data is unchanged.
+
+| Case | Request | Expected | Observed |
+|---|---|---|---|
+| Permitted | Marco hands over R-104 on the Overview | Status `handed_over` | Passes |
+| Missing credential | Visitor opens `/queue`; API call without token | Redirect to `/login`; `401` | Passes |
+| Denied, page | Luca opens `/new-rental` or posts *Hand over* | `403`, R-104 still `ready` | Passes |
+| Denied, API | Marco `POST /cars`; Luca `DELETE /rentals/R-105`; Luca `GET /customers` | `403`, nothing changed | Passes |
+| Forged form | Marco posts *Hand over* without, with a wrong, or with another user's CSRF token | `403`, nothing changed | Passes |
+| Bad token | Malformed, expired, signed with another key, or for a deleted account | `401` | Passes |
+| Passkey | Pocket ID confirms an email with / without a CityCar account, or reports an error | signed in as that role / `403` / message, no cookie | Passes, with Pocket ID replaced by a stand-in in the tests |
+
+Also checked by hand against a running server (30.11): visitor redirect, `401` without token, Luca allowed on `/queue` and denied on `/new-rental`, *Mark ready* rejected without CSRF token and accepted with it, Marco's token reads rentals but `POST /cars` is `403`, no password in the log. The passkey flow against a real Pocket ID instance has **not** been checked yet.
+
 ### Known limitations
 
-- No login yet: all staff screens and the API are open. The operations to protect are identified after the Milestone 3 coaching; authentication follows the security class.
+- Signing out deletes the cookie, but a token that was copied stays valid until it expires (60 minutes); there is no server-side revocation list. Changing the role or deleting the account takes effect at once.
+- Failed sign-ins are not rate-limited, so passwords could be guessed slowly; passkey-only accounts are not affected.
+- The sign-in form itself carries no CSRF token; a forged sign-in could only sign someone into an account the attacker already knows the password for.
+- The passkey sign-in has been tested with a stand-in for Pocket ID, not yet with a running Pocket ID; `docker-compose.pocketid.yml` is not yet verified.
+- Passkey-only staff cannot get an API token; the API uses password accounts.
 - The customer status page needs only the rental number, which is sequential and guessable (open question in section 3). It shows the car and dates, not the customer's name or licence.
 - Pickup dates in the past are accepted. The example data and the API tests use past dates, so a rule needs a decision on how to keep them.
 - A real name change or a different spelling is rejected on the New rental screen until the customer record is corrected with `PUT /customers/{customer_id}` (rule 8). Marco has no screen for that yet.
@@ -438,6 +537,7 @@ The full contract with request and response schemas is generated by FastAPI at `
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Ready for the coaching on 16.11. Screens and error handling done; frontend approach, tools, a traced interaction and recorded success and error checks documented in section 2. After coaching: record integration corrections and identify the operations that need access protection. |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests ([`tests/test_auth.py`](tests/test_auth.py), [`tests/test_accounts.py`](tests/test_accounts.py)); [Security and access](#security-and-access) | In progress for the coaching on 7.12. Next: verify Pocket ID end to end, deploy on Railway, record the coaching outcome of 16.11 |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 
