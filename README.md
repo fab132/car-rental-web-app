@@ -250,7 +250,7 @@ Following the coaching feedback, the first implementation step was an admin API 
 #### Current workflow and backend progress
 
 - **User goal supported:** the API holds the data behind all three workflows: Marco creates a rental, Luca works the yard queue and marks it ready, Nina reads its status. The sample data is in [`data/examples/`](data/examples/).
-- **Working:** all 16 endpoints listed below, implemented and covered by the 36 API tests.
+- **Working:** all 17 CRUD endpoints listed below (16 from Milestone 2 plus `POST /rentals/{rental_number}/cancel` from Milestone 4), implemented and covered by the API, contract, access and cancellation tests.
 - **Partly implemented:** `POST /rentals` only accepts an existing `customer_id`. Creating a customer together with a rental exists in `RentalService.book`, which only the New rental screen uses.
 - **Access checks:** every endpoint except `/health` needs a Bearer token and the right permission; see [Security and access](#security-and-access).
 - **Changed from the design draft or after the first coaching:** an admin API with full CRUD came first, as agreed at the first coaching. Storage moved from JSON files to SQLite. A `ready -> requested` status change was added so a wrong *Ready* can be undone. The proposed customer fields on a rental became a `customer_id` reference.
@@ -289,10 +289,10 @@ Form posts answer with a `303` redirect to the updated page (post/redirect/get),
 
 | State | Parts |
 |---|---|
-| Connected | Create rental, mark ready and hand over save to SQLite; the status page reads the saved rental |
+| Connected | Create rental, mark ready, hand over and cancel save to SQLite; the status page reads the saved rental |
 | Simulated | Nothing in the running application. The clickable prototype in [`docs/prototype/`](docs/prototype/) remains a design artefact and saves nothing |
 | Incomplete | Nina reaches her status page from the public start page (*Check rental status*), not from a link in her confirmation as in the design. Marco has no customer search. Undoing a wrong *Ready* (`ready -> requested`) is only possible through the API |
-| Planned | Deployment on Railway (prepared, see [Deployment on Railway](#deployment-on-railway)); customer status lookup with the last name (waiting for the coaching decision) |
+| Planned | No further features before submission. Done since this table was first written: deployment on Railway (30.11, see [Deployment on Railway](#deployment-on-railway)) and the status lookup with the last name (rule 9) |
 
 ### Trace one API operation and one interaction
 
@@ -644,6 +644,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - The customer status page needs the rental number and the last name (rule 9). Failed lookups are limited: after 5 within 15 minutes for the same rental number or the same last name, that number or name is refused for the rest of the window ([`app/routers/views.py`](app/routers/views.py)). The count is kept per number and per name, not per visitor, because behind Railway's proxy the visitor's IP address is not reliable. So someone who varies both the number and the name is not slowed down, though each wrong pair is still just a guess; and someone who knows a customer's name or number can block that customer's lookups for 15 minutes (the desk can still tell them the status). Like the sign-in limit, the counts are kept in memory. To bound that memory, the limiter tracks at most 1000 numbers and names and forgets the oldest one when it is full ([`app/rate_limit.py`](app/rate_limit.py)). Each failed lookup adds a number and a name, so about 500 lookups with made-up pairs push a customer's count out, and the guessing can start again. This only slows guessing down rather than stopping it; forgetting counts when their window ends, instead of the oldest one, would close the gap. The same applies to the sign-in limit. The page shows only the car and dates, never the licence.
 - Pickup dates in the past are accepted. The example data and the API tests use past dates, so a rule needs a decision on how to keep them.
 - A real name change or a different spelling is rejected on the New rental screen until the customer record is corrected with `PUT /customers/{customer_id}` (rule 8). Marco has no screen for that yet.
+- A cancelled rental is final and cannot be reopened (rule 10); if the customer changes their mind, Marco books a new rental, which gets a new number.
 
 ## 3. Project management
 
@@ -677,6 +678,16 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 - The deployment platform was discussed briefly. We deploy on Railway; local setup remains the reference for evaluation.
 - Operations that need access protection, identified afterwards: every staff screen and every API route except `POST /auth/token` and `/health`; see the permission column in the endpoint table and [Security and access](#security-and-access).
 
+**Questions for the coaching on 7.12**
+
+- **Team size:** we are two, not the expected four. Is that accepted, and does it change what you expect from the scope?
+- **Contributions:** is the responsibilities table detailed enough to judge individual contributions?
+- **Recording:** where should it be uploaded, is a link in this README enough, and must both of us speak?
+- **Submission:** the exact date and time, and is the `main` branch enough or do you want a tagged release?
+- **Past pickup dates:** they are accepted because the example data uses them. Should we add a rule, or is documenting it enough?
+- **Cancel instead of delete:** the desk cancels and keeps the rental; only the admin deletes (rule 10). Is that a sensible business rule?
+- **Evaluation access:** is the local setup with password accounts enough, or do you want a demo account on the live Railway site?
+
 ### Milestone progress
 
 | Milestone | Available evidence | Status / next step |
@@ -684,7 +695,7 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Complete. Coaching 16.11: ahead of the timeline; status page to ask for the last name as well (done, rule 9); deployment platform discussed briefly. Operations needing access protection identified and protected in Milestone 4. |
-| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 59 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway) | In progress for the coaching on 7.12. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row. Next: record the presentation |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; 225 tests | In progress for the coaching on 7.12. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12). Next: the coaching questions below, then record the presentation |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 
