@@ -293,6 +293,7 @@ def test_passkey_callback_signs_in_mapped_local_account(anon, pocketid):
 @pytest.mark.parametrize("claims", [
     {"sub": "pocket-9", "email": "stranger@example.com", "email_verified": True},
     {"sub": "pocket-9", "email": "pia@citycar.test", "email_verified": False},
+    {"sub": "pocket-9", "email": "pia@citycar.test"},  # verification not stated: refuse too
     {"sub": "pocket-9"},
 ])
 def test_passkey_callback_without_matching_account_is_denied(anon, pocketid, claims):

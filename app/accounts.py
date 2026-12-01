@@ -42,7 +42,9 @@ class AccountService:
         email = claims.get("email")
         if not isinstance(email, str) or not email:
             return None
-        if claims.get("email_verified") is False:
+        # Only an email the provider states as verified counts; a missing claim
+        # is refused like False, so an unverified address can never sign in.
+        if claims.get("email_verified") is not True:
             return None
         return _principal(self.users.get_by_email(email))
 
