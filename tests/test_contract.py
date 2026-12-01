@@ -23,6 +23,7 @@ EXPECTED_OPERATIONS = {
     "listCars", "listAvailableCars", "readCar", "createCar", "replaceCar", "deleteCar",
     "listCustomers", "readCustomer", "createCustomer", "replaceCustomer", "deleteCustomer",
     "listRentals", "readRental", "createRental", "replaceRental", "deleteRental",
+    "cancelRental",
 }
 
 NEW_CAR = {"make": "Fiat", "model": "500", "plate": "AG 999 999",

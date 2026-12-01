@@ -7,7 +7,8 @@ import pytest
 # ---------- GET /auth/me ----------
 
 @pytest.mark.parametrize("username, role, permissions", [
-    ("marco", "desk", ["customers:read", "rentals:create", "rentals:handover", "rentals:read"]),
+    ("marco", "desk", ["customers:read", "rentals:cancel", "rentals:create", "rentals:handover",
+                        "rentals:read"]),
     ("luca", "yard", ["rentals:prepare", "rentals:read"]),
 ])
 def test_me_shows_the_signed_in_identity_and_permissions(signed_in, username, role, permissions):

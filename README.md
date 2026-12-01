@@ -1,6 +1,6 @@
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 205 tests (36 API, 38 workflow screens, 22 customer status page, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 225 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
 
 ## Project overview
 
@@ -17,7 +17,7 @@ This web application replaces those notes with one shared status per rental. The
 | Member | Milestone 1 | Milestone 2 | Milestone 3 | Milestone 4 |
 |---|---|---|---|---|
 | Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections | Sign-in with Pocket ID passkeys and passwords, JWT, roles and permissions on every screen and API route, CSRF, failed-sign-in limit, security headers, status page with last name, OpenAPI contract file and tests, diagrams, GitHub Actions, Railway configuration, README |
-| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | Passkey sign-in fix: an identity without a confirmed verified email is now refused (test added), README corrections; attempt limit on the customer status page (5 failed lookups per rental number or last name in 15 minutes, 7 tests) |
+| Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | Passkey sign-in fix: an identity without a confirmed verified email is now refused (test added), README corrections; attempt limit on the customer status page (5 failed lookups per rental number or last name in 15 minutes, 7 tests); cancelling a rental (rule 10: status, screen with confirmation, API route, permission, 20 tests) and the fix that rental numbers are never reused |
 
 The project is a two-person team, so the template's four suggested roles are shared between us rather than split further. Both of us reviewed every workflow, sketch and decision together — the table records who drove each part, not who understands it.
 
@@ -36,7 +36,7 @@ The project is a two-person team, so the template's four suggested roles are sha
 - As a **yard worker**, I want to see which cars are requested and where they are parked, so that I fetch the right car next without searching the yard.
 - As a **customer**, I want to check whether my car is ready, so that I do not have to ask at the desk.
 
-**Out of scope for now:** changing or cancelling a rental after submitting, returns and mileage, payment and insurance, damage reporting, and any customer self-service booking.
+**Out of scope for now:** changing a rental after submitting (cancelling it was added in Milestone 4, rule 10), returns and mileage, payment and insurance, damage reporting, and any customer self-service booking.
 
 #### Workflow 1 — Marco creates a rental (the first workflow)
 
@@ -67,6 +67,15 @@ The project is a two-person team, so the template's four suggested roles are sha
 | 3 · success | Nina | Read the status | — | Car, plate and status; when *Ready*, told to go to the pickup area |
 | 2a · alternative | Nina | Submit a wrong rental number or last name | — | "No rental matches this rental number and last name. Check your confirmation."; input kept for correction |
 | 2b · alternative | Nina | Submit a wrong pair for the sixth time within 15 minutes | — | "Too many attempts with this rental number or last name. Wait 15 minutes and try again, or ask at the service desk."; no status shown, even for the right pair |
+
+#### Added in Milestone 4 — Marco cancels a rental
+
+| Step | User / role | Action | Information needed | Expected result or feedback |
+|---|---|---|---|---|
+| 1 | Marco, service desk | On the Overview, choose *Cancel* next to a *Requested* or *Ready* rental | Rental number | A confirmation page shows customer, car and dates and says the cancellation cannot be undone |
+| 2 · success | Marco | Confirm with *Yes, cancel rental* | — | "R-105 cancelled; the car is free again"; the rental leaves the yard queue, Nina sees "Cancelled" |
+| 2a · alternative | Marco | Choose *Keep rental* | — | Back to the Overview; nothing changed |
+| 1a · alternative | Marco | The rental was handed over meanwhile | — | "Rental R-101 cannot be cancelled."; nothing changed |
 
 **Exception worth discussing:** the "no car free in this category" case. We show free cars from other categories instead of an empty list, but it is open whether Marco may simply book across categories at the same price, or whether that needs a supervisor's approval. See the open questions in section 3.
 
@@ -110,7 +119,7 @@ Each sketch page carries two notes in its lower half — *Missing details we fou
 
 **Navigation.** Staff work on a tablet with four top-level entries: Home, New rental, Overview, Yard queue. The customer page is a phone screen with no navigation at all — Nina only ever sees the check form and her own status, reached from a link on her confirmation.
 
-**Main inputs, actions and feedback.** The staff app has exactly three actions that change data: *Create rental*, *Mark ready*, *Mark handed over*. Each one leads to a confirmation screen that restates what happened and names the next person in the chain ("Sent to the yard queue. Luca brings the car to the front."), because the three roles never see each other's screens. Errors appear next to the field that caused them and keep the other inputs. Status is shown as a coloured badge throughout — grey *Requested*, green *Ready*, grey *Handed over* — so the same rental reads the same way on every screen.
+**Main inputs, actions and feedback.** The staff app has exactly three actions that change data: *Create rental*, *Mark ready*, *Mark handed over*; Milestone 4 added a fourth, *Cancel*, which asks for confirmation first because it cannot be undone. Each one leads to a confirmation screen that restates what happened and names the next person in the chain ("Sent to the yard queue. Luca brings the car to the front."), because the three roles never see each other's screens. Errors appear next to the field that caused them and keep the other inputs. Status is shown as a coloured badge throughout — grey *Requested*, green *Ready*, grey *Handed over* — so the same rental reads the same way on every screen.
 
 ### Domain concepts and example data
 
@@ -142,7 +151,7 @@ erDiagram
         string pickup_date "ISO date"
         string return_date "after pickup_date"
         string pickup_time "HH:MM"
-        string status "requested, ready or handed_over"
+        string status "requested, ready, handed_over or cancelled"
     }
     USERS {
         string username PK
@@ -162,7 +171,10 @@ stateDiagram-v2
     requested --> ready: Luca marks it ready
     ready --> requested: Luca undoes a wrong Ready
     ready --> handed_over: Marco hands over the keys
+    requested --> cancelled: Marco cancels
+    ready --> cancelled: Marco cancels
     handed_over --> [*]
+    cancelled --> [*]
 ```
 
 - [`data/examples/cars.json`](data/examples/cars.json) — 5 cars
@@ -185,7 +197,7 @@ The example data is a snapshot of the Overview screen on 24 September, after Luc
 | rental | `rental_number` | string | Human-readable, e.g. `"R-104"`; spoken aloud and typed by the customer |
 | rental | `pickup_date`, `return_date` | string, ISO 8601 date | Stored as `2026-09-24`, shown as `24.09.2026` |
 | rental | `pickup_time` | string, `HH:MM` | Sorts the yard queue |
-| rental | `status` | string, one of `requested` / `ready` / `handed_over` | The one value all three roles share |
+| rental | `status` | string, one of `requested` / `ready` / `handed_over` / `cancelled` | The one value all three roles share |
 
 **Marked uncertainties**
 
@@ -205,9 +217,10 @@ The example data is a snapshot of the Overview screen on 24 September, after Luc
 4. A new rental always starts as `requested` and appears in the yard queue.
 5. A rental leaves the yard queue when it is marked `ready`.
 6. Only a rental with status `ready` can be marked `handed_over`.
-7. One customer and one car per rental in the first version; no editing or cancelling after submitting.
+7. One customer and one car per rental in the first version; no editing after submitting (cancelling: rule 10).
 8. An existing licence number can only be booked under the name stored for it, ignoring capitals and extra spaces; otherwise no rental is created.
 9. A customer sees a rental's status only with its rental number **and** their last name (decided at the coaching on 16.11). The last name must match the end of the stored name in whole words, ignoring capitals and extra spaces (`Keller` or `Nina Keller`, not `eller`). A wrong number and a wrong name give the same message, so the page does not reveal which rental numbers exist.
+10. Marco can cancel a rental until the keys are handed over. A cancelled rental is kept with status `cancelled` and is final: its number is never issued again, the customer sees "Cancelled" on the status page, and its car is free again for that period. Added in Milestone 4.
 
 **Rule and exception in plain language.** A car may only be rented to one customer at a time, so a car whose rental overlaps the requested dates is not offered. The exception is the category: when nothing in the requested category is free, the app does not refuse the rental — it shows what *is* free elsewhere and lets Marco decide. In the implementation the rule lives in the service layer (`RentalService._check_car_free` in [`app/services.py`](app/services.py)); see "Trace one API operation and one interaction" below.
 
@@ -255,6 +268,7 @@ Following the coaching feedback, the first implementation step was an admin API 
 | New rental (`/new-rental`) | Marco | `POST /new-rental` form: search, then create | `RentalService.available`, then `RentalService.book` | Reuses the customer with the same licence or inserts one, then inserts a `requested` rental, in one transaction |
 | Yard queue (`/queue`, `/queue/{n}`) | Luca | `POST /queue/{n}/ready` | `RentalService.update` | Rental status `requested -> ready` |
 | Overview (`/overview`) | Marco | `POST /overview/{n}/handover` | `RentalService.update` | Rental status `ready -> handed_over` |
+| Cancel (`/overview/{n}/cancel`) | Marco | `GET` asks for confirmation, then `POST /overview/{n}/cancel` | `RentalService.cancel` | Rental status `requested` or `ready` `-> cancelled`; the car is free again |
 | Status (`/status`) | Nina | `POST /status` with rental number and last name; `GET /status/{n}` only fills in the number | `RentalService.find_for_customer` | Read only |
 
 Form posts answer with a `303` redirect to the updated page (post/redirect/get), so a browser refresh does not repeat the action. When a service rejects an action (409 or 404 in the API), the screen shows the message as a banner or form error instead of the API's JSON body; invalid form input is shown next to the form instead of a 422.
@@ -333,7 +347,7 @@ The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed int
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (205 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
+| Tests, in a second terminal with the environment activated | `pytest` (225 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -424,7 +438,7 @@ Open `http://localhost:8000/docs`, select **Authorize** and sign in with the `ad
 
 6. **Not found — 404.** `GET /rentals/{rental_number}` → Try it out → `rental_number: R-999` → Execute. Expect `404`.
 
-7. **Run tests.** In the terminal: `pytest` — all tests should pass (205 on 30.11).
+7. **Run tests.** In the terminal: `pytest` — all tests should pass (225 on 30.11).
 
 Checked on 9 November 2026 on a freshly seeded database, by sending the demo requests with `curl` and reading the stored rentals back through the API. All 63 tests passed the same day.
 
@@ -537,7 +551,8 @@ Every route except `/health` and `/auth/token` needs `Authorization: Bearer <tok
 | `GET /rentals/{rental_number}` | One rental | `rentals:read` (desk, yard, admin) | 200 | 404 |
 | `POST /rentals` | Create a rental; always starts as `requested` | `rentals:create` (desk, admin) | 201 | 404 car or customer, 409 car taken, 422 |
 | `PUT /rentals/{rental_number}` | Replace a rental, including its status | `admin:write` (admin) | 200 | 404, 409, 422 |
-| `DELETE /rentals/{rental_number}` | Remove a rental | `admin:write` (admin) | 204 | 404 |
+| `POST /rentals/{rental_number}/cancel` | Cancel a rental before handover (rule 10) | `rentals:cancel` (desk, admin) | 200 | 404, 409 handed over or already cancelled |
+| `DELETE /rentals/{rental_number}` | Remove a rental; its number is not issued again | `admin:write` (admin) | 204 | 404 |
 
 The full contract with request and response schemas is generated by FastAPI at `/docs` and `/openapi.json`, and committed as [`docs/openapi.json`](docs/openapi.json). [`tests/test_contract.py`](tests/test_contract.py) fails when the code and the committed file differ (operations, parameters, request bodies, status codes, model fields), so an API change is always a visible change to that file: after an intended change run `python scripts/export_openapi.py` and commit the file with it.
 
@@ -555,11 +570,12 @@ The full contract with request and response schemas is generated by FastAPI at `
 | Services raise domain errors; `main.py` maps them to 404 and 409 | The service layer does not depend on HTTP, which keeps it testable and reusable. |
 | Availability is computed, never stored | Same reasoning as in the data model: a stored `available` flag could disagree with the rentals. |
 | A car returned on a day can be picked up the same day | Periods overlap only if `a.pickup < b.return and b.pickup < a.return`. |
-| Status changes: `requested -> ready -> handed_over`, plus `ready -> requested` | Enforces rule 6 and gives Luca a way back when he marks the wrong rental ready (open question in section 3). A handed-over rental is final. |
+| Status changes: `requested -> ready -> handed_over`, plus `ready -> requested`, and `requested` or `ready` `-> cancelled` | Enforces rule 6 and gives Luca a way back when he marks the wrong rental ready (open question in section 3). Handed-over and cancelled rentals are final. |
+| Cancelling keeps the rental with status `cancelled` instead of deleting it (Milestone 4) | The customer's status page can still say what happened, the number stays taken, and the history stays complete. Deleting remains an admin correction. |
 | `POST /rentals` takes `customer_id`, not name and licence | Admin CRUD works on existing customers. Creating the customer together with the rental is done by `RentalService.book`, which the New rental screen uses. |
 | Licence number is unique per customer | Answers the returning-customer question for now: one record per licence, reused across rentals. |
 | A missing car or customer in the request body is 404 | The referenced resource does not exist; the request shape itself is valid, so 422 would mislead. |
-| Rental numbers continue from the highest one (`R-105 -> R-106`) | Keeps the human-readable format from the design. They stay guessable, so the status page also asks for the last name (rule 9). |
+| Rental numbers continue from the highest one ever issued (`R-105 -> R-106`) | Keeps the human-readable format from the design. A `counters` table remembers the last issued number, so the number of a deleted rental is never issued again and an old confirmation cannot point at someone else's rental (fixed in Milestone 4; before, deleting the newest rental freed its number). They stay guessable, so the status page also asks for the last name (rule 9). |
 | Every database transaction starts with `BEGIN IMMEDIATE` ([`app/database.py`](app/database.py)) | Two bookings at the same moment would both read the highest rental number and insert the same one; only the first would be stored and the second would fail. Taking SQLite's write lock at the start of the transaction makes the second booking wait for the first and then get the next number. SQLite allows one writer at a time anyway, so the waiting is short for one rental desk. Verified by [`tests/test_concurrency.py`](tests/test_concurrency.py), which fails without this setting. |
 | Unknown request fields are rejected | Catches typos like `pickupdate` as 422 instead of silently dropping them. |
 | Each test gets a fresh in-memory database seeded from the example data | Tests never touch `data/carrental.db` and never depend on each other's order. |
@@ -571,7 +587,7 @@ The full contract with request and response schemas is generated by FastAPI at `
 | Role | Who | Permissions | Screens | API |
 |---|---|---|---|---|
 | Visitor | Nina, anyone | none | `/`, `/status`, `/login` | `/health` |
-| `desk` | Marco | `rentals:read`, `rentals:create`, `rentals:handover`, `customers:read` | New rental, Overview, hand over | read cars, customers, rentals; `POST /rentals` |
+| `desk` | Marco | `rentals:read`, `rentals:create`, `rentals:handover`, `rentals:cancel`, `customers:read` | New rental, Overview, hand over, cancel | read cars, customers, rentals; `POST /rentals`; `POST /rentals/{n}/cancel` |
 | `yard` | Luca | `rentals:read`, `rentals:prepare` | Yard queue, mark ready | read cars and rentals (no customer data) |
 | `admin` | branch manager | all of the above and `admin:write` | all screens | everything, including create, change and delete of cars, customers and rentals |
 
@@ -608,6 +624,7 @@ To try it locally: start Pocket ID with [`docker-compose.pocketid.yml`](docker-c
 | Missing credential | Visitor opens `/queue`; API call without token | Redirect to `/login`; `401` | Passes |
 | Denied, page | Luca opens `/new-rental` or posts *Hand over* | `403`, R-104 still `ready` | Passes |
 | Denied, API | Marco `POST /cars`; Luca `DELETE /rentals/R-105`; Luca `GET /customers` | `403`, nothing changed | Passes |
+| Cancel | Marco cancels R-105 (screen and API); Luca tries the same; anyone cancels the handed-over R-101; forged CSRF token | `cancelled` and car 2 bookable again / `403` / `409` / `403`, nothing changed | Passes ([`tests/test_cancel.py`](tests/test_cancel.py)) |
 | Forged form | Marco posts *Hand over* without, with a wrong, or with another user's CSRF token | `403`, nothing changed | Passes |
 | Bad token | Malformed, expired, signed with another key, for a deleted account, wrong `typ`, no `nbf` or not yet valid | `401` | Passes |
 | Guessing passwords | 5 wrong passwords for `marco`, then the right one on the page and on `/auth/token` | `429`, no cookie, `Retry-After: 60`; other usernames unaffected; count reset after a successful sign-in | Passes ([`tests/test_hardening.py`](tests/test_hardening.py)) |

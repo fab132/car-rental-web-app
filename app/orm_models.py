@@ -1,7 +1,7 @@
 """SQLAlchemy ORM table definitions.
 
 Three tables matching the domain: cars, customers, rentals; plus users for
-staff sign-in and roles.
+staff sign-in and roles, and counters for the last issued rental number.
 Row classes are only used inside repository.py; the rest of the application
 works with plain dicts and Pydantic models as before.
 
@@ -66,3 +66,16 @@ class UserRow(Base):
     role: Mapped[str] = mapped_column(String(10), nullable=False)
     email: Mapped[str | None] = mapped_column(String(254), unique=True, nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class CounterRow(Base):
+    """The last number issued in a sequence, e.g. rental_number -> 106.
+
+    Rental numbers are never issued twice, even after a rental is deleted:
+    a customer's old confirmation must not point at someone else's rental.
+    """
+
+    __tablename__ = "counters"
+
+    name: Mapped[str] = mapped_column(String(30), primary_key=True)
+    value: Mapped[int] = mapped_column(Integer, nullable=False)

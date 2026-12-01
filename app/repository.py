@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.orm_models import CarRow, CustomerRow, RentalRow, UserRow
+from app.orm_models import CarRow, CounterRow, CustomerRow, RentalRow, UserRow
 
 
 def _row_to_dict(row) -> dict[str, Any]:
@@ -106,13 +106,22 @@ class RentalRepository:
         return _row_to_dict(row) if row else None
 
     def add(self, record: dict[str, Any]) -> dict[str, Any]:
-        # Rental numbers continue from the highest stored one: R-105 -> R-106.
+        # Rental numbers continue from the highest ever issued: R-105 -> R-106.
+        # The counter remembers numbers of deleted rentals, so none is issued
+        # twice; the stored rentals cover data seeded without the counter.
         # Safe under concurrent bookings because each transaction holds the
         # write lock from its start (BEGIN IMMEDIATE, see database.py).
         all_numbers = self.session.execute(
             select(RentalRow.rental_number)
         ).scalars().all()
-        highest = max((int(n.split("-")[1]) for n in all_numbers), default=100)
+        counter = self.session.get(CounterRow, "rental_number")
+        highest = max([int(n.split("-")[1]) for n in all_numbers]
+                      + [counter.value if counter else 100])
+        if counter is None:
+            counter = CounterRow(name="rental_number", value=highest + 1)
+            self.session.add(counter)
+        else:
+            counter.value = highest + 1
         rental_number = f"R-{highest + 1}"
         row = RentalRow(rental_number=rental_number, **record)
         self.session.add(row)

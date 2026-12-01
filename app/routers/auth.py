@@ -63,8 +63,9 @@ class MeOut(BaseModel):
 
     username: str = Field(examples=["marco"])
     role: str = Field(examples=["desk"])
-    permissions: list[str] = Field(examples=[["customers:read", "rentals:create",
-                                              "rentals:handover", "rentals:read"]])
+    permissions: list[str] = Field(examples=[["customers:read", "rentals:cancel",
+                                              "rentals:create", "rentals:handover",
+                                              "rentals:read"]])
 
 
 class TokenOut(BaseModel):

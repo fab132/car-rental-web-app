@@ -1011,7 +1011,8 @@
                   "enum": [
                     "requested",
                     "ready",
-                    "handed_over"
+                    "handed_over",
+                    "cancelled"
                   ],
                   "type": "string"
                 },
@@ -1314,7 +1315,7 @@
             }
           },
           "409": {
-            "description": "Car taken, status change not allowed, or handed over",
+            "description": "Car taken, status change not allowed, or handed over or cancelled",
             "content": {
               "application/json": {
                 "schema": {
@@ -1383,6 +1384,94 @@
           },
           "404": {
             "description": "Rental, car or customer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rentals/{rental_number}/cancel": {
+      "post": {
+        "tags": [
+          "rentals"
+        ],
+        "summary": "Cancel Rental",
+        "description": "Cancels a rental that has not been handed over yet (rule 10). The rental\nis kept with status cancelled, so its number is never reused, and its car\nis free again for that period.",
+        "operationId": "cancelRental",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rental_number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rental Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rental"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but the role lacks the permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Rental, car or customer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Rental already handed over or cancelled",
             "content": {
               "application/json": {
                 "schema": {
@@ -1783,6 +1872,7 @@
             "examples": [
               [
                 "customers:read",
+                "rentals:cancel",
                 "rentals:create",
                 "rentals:handover",
                 "rentals:read"
@@ -1834,7 +1924,8 @@
             "enum": [
               "requested",
               "ready",
-              "handed_over"
+              "handed_over",
+              "cancelled"
             ],
             "title": "Status"
           },
@@ -1933,7 +2024,8 @@
             "enum": [
               "requested",
               "ready",
-              "handed_over"
+              "handed_over",
+              "cancelled"
             ],
             "title": "Status"
           }

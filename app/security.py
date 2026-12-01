@@ -36,10 +36,11 @@ REQUIRED_CLAIMS = ["sub", "iss", "aud", "iat", "nbf", "exp", "jti"]
 # users table (scripts/create_user.py), never chosen in the browser.
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "desk": frozenset({"rentals:read", "rentals:create", "rentals:handover",
-                       "customers:read"}),
+                       "rentals:cancel", "customers:read"}),
     "yard": frozenset({"rentals:read", "rentals:prepare"}),
     "admin": frozenset({"rentals:read", "rentals:create", "rentals:handover",
-                        "rentals:prepare", "customers:read", "admin:write"}),
+                        "rentals:cancel", "rentals:prepare", "customers:read",
+                        "admin:write"}),
 }
 ROLES = tuple(ROLE_PERMISSIONS)
 

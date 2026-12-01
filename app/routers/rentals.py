@@ -44,10 +44,21 @@ def create_rental(data: RentalIn, response: Response,
 @router.put("/{rental_number}", operation_id="replaceRental", response_model=Rental,
             dependencies=[Depends(require_api("admin:write"))],
             responses={404: NOT_FOUND,
-                       409: error("Car taken, status change not allowed, or handed over")})
+                       409: error("Car taken, status change not allowed, or handed over or cancelled")})
 def update_rental(rental_number: str, data: RentalUpdate,
                   service: RentalService = Depends(get_rental_service)):
     return service.update(rental_number, data)
+
+
+@router.post("/{rental_number}/cancel", operation_id="cancelRental", response_model=Rental,
+             dependencies=[Depends(require_api("rentals:cancel"))],
+             responses={404: NOT_FOUND,
+                        409: error("Rental already handed over or cancelled")})
+def cancel_rental(rental_number: str, service: RentalService = Depends(get_rental_service)):
+    """Cancels a rental that has not been handed over yet (rule 10). The rental
+    is kept with status cancelled, so its number is never reused, and its car
+    is free again for that period."""
+    return service.cancel(rental_number)
 
 
 @router.delete("/{rental_number}", operation_id="deleteRental",

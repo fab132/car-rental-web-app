@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Rental {{ rental.rental_number }}{% endblock %}
 {% block content %}
-{% set sc = {"requested": "s-requested", "ready": "s-ready", "handed_over": "s-handed"} %}
-{% set sl = {"requested": "Requested", "ready": "Ready", "handed_over": "Handed over"} %}
+{% set sc = {"requested": "s-requested", "ready": "s-ready", "handed_over": "s-handed", "cancelled": "s-cancelled"} %}
+{% set sl = {"requested": "Requested", "ready": "Ready", "handed_over": "Handed over", "cancelled": "Cancelled"} %}
 <h1>Rental {{ rental.rental_number }}</h1>
 {% if rental.status == "requested" %}
 <p class="text-muted-cc">Bring the car to the pickup area, then mark it ready.</p>
