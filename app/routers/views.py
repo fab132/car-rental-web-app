@@ -24,6 +24,7 @@ from app.auth import optional_page_user, require_form, require_page
 from app.dependencies import get_car_service, get_customer_service, get_rental_service
 from app.errors import ConflictError, NotFoundError
 from app.models import BookingIn, Category, CustomerIn, RentalStatus, RentalUpdate
+from app.rate_limit import LoginLimiter
 from app.services import CarService, CustomerService, RentalService
 from app.templating import render
 
@@ -279,6 +280,21 @@ def rental_created(
 # lookup is a POST, so neither value ends up in the address bar or the history.
 STATUS_NOT_FOUND = ("No rental matches this rental number and last name. "
                     "Check your confirmation.")
+STATUS_TOO_MANY = ("Too many attempts with this rental number or last name. "
+                   "Wait 15 minutes and try again, or ask at the service desk.")
+
+
+def get_status_limiter(request: Request) -> LoginLimiter:
+    return request.app.state.status_limiter
+
+
+def _status_keys(rental_number: str, last_name: str) -> tuple[str, str]:
+    """Failed lookups count against the rental number AND the last name, so
+    neither guessing names for one number nor trying numbers with one name
+    gets far. Only the last word of the name counts, so "x Keller" and
+    "Keller" share one count. Visitors are not told apart by IP address:
+    behind Railway's proxy that address is not reliable."""
+    return f"number:{rental_number}", f"name:{last_name.split()[-1]}"
 
 
 @router.get("/status", response_class=HTMLResponse)
@@ -299,6 +315,7 @@ def status_post(
     last_name: str = Form(""),
     car_svc: CarService = Depends(get_car_service),
     rental_svc: RentalService = Depends(get_rental_service),
+    limiter: LoginLimiter = Depends(get_status_limiter),
 ):
     form = {"rental_number": rental_number.strip().upper(), "last_name": last_name.strip()}
     if not form["rental_number"]:
@@ -308,8 +325,15 @@ def status_post(
     if not form["last_name"]:
         return _render(request, "status.html", {
             **form, "error_field": "last_name", "error": "Enter your last name."})
+    keys = _status_keys(form["rental_number"], form["last_name"])
+    if any(limiter.blocked(k) for k in keys):
+        # Checked before the lookup, so even the right pair shows nothing now.
+        return render(request, "status.html", {**form, "error": STATUS_TOO_MANY},
+                      status_code=429)
     rental = rental_svc.find_for_customer(form["rental_number"], form["last_name"])
     if rental is None:
+        for k in keys:
+            limiter.record_failure(k)
         return _render(request, "status.html", {**form, "error": STATUS_NOT_FOUND})
     return _render(request, "status_result.html", {
         **form, "rental": rental, "car": car_svc.get(rental.car_id),
