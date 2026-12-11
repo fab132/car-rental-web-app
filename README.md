@@ -48,7 +48,7 @@ This web application replaces those notes with one shared status per rental. The
 
 | Member | Milestone 1 | Milestone 2 | Milestone 3 | Milestone 4 |
 |---|---|---|---|---|
-| Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections | Sign-in with Pocket ID passkeys and passwords, JWT, roles and permissions on every screen and API route, CSRF, failed-sign-in limit, security headers, status page with last name, OpenAPI contract file and tests, diagrams, GitHub Actions, Railway configuration, README |
+| Fabian | Repository setup, README, data model, workflows, sketches, clickable prototype, example JSON | Code review | Concurrency fix (`BEGIN IMMEDIATE`), workflow screen test suite, error-handling corrections | Sign-in with Pocket ID passkeys and passwords, JWT, roles and permissions on every screen and API route, CSRF, failed-sign-in limit, security headers, status page with last name, OpenAPI contract file and tests, diagrams, GitHub Actions, Railway configuration, README; after the coaching on 7.12: search engine optimisation of the login page (meta tags, structured data, `robots.txt`, sitemap), logo, README rework with contents list and screenshots of the running app, security test before submission with the fix for oversized status-page input, Pocket ID hardening, protection of the `main` branch |
 | Samson | Workflow analysis, review of sketches and example data | FastAPI project skeleton, Pydantic models, CRUD API for cars/customers/rentals, service layer with business rules, 36 API tests, SQLite migration via SQLAlchemy 2.0, README documentation | Jinja2 workflow screens for all three workflows, POST/redirect/GET flow, form error handling, README updates | Passkey sign-in fix: an identity without a confirmed verified email is now refused (test added), README corrections; attempt limit on the customer status page (5 failed lookups per rental number or last name in 15 minutes, 7 tests); cancelling a rental (rule 10: status, screen with confirmation, API route, permission, 20 tests) and the fix that rental numbers are never reused |
 
 The project is a two-person team, so the template's four suggested roles are shared between us rather than split further. Both of us reviewed every workflow, sketch and decision together — the table records who drove each part, not who understands it.
@@ -668,7 +668,7 @@ To try it locally: start Pocket ID with [`docker-compose.pocketid.yml`](docker-c
 
 **Secrets.** All secrets come from environment variables ([`.env.example`](.env.example) lists the names, `.env` is git-ignored; on Railway they are service variables). Passwords are hashed with Argon2 (`pwdlib`) and checked with `verify()`. An unknown username takes as long to reject as a wrong password. Sign-in events are logged without passwords or tokens.
 
-**Other controls.** Database access goes through SQLAlchemy expressions with bound parameters; no SQL is built from input. After sign-in the app only redirects to its own paths (`safe_next`), never to another site. There is no CORS configuration because the pages and the API share one origin.
+**Other controls.** Database access goes through SQLAlchemy expressions with bound parameters; no SQL is built from input. After sign-in the app only redirects to its own paths (`safe_next`), never to another site. There is no CORS configuration because the pages and the API share one origin. Railway deploys every change on `main`, so `main` is protected by a GitHub ruleset (11.12): it cannot be deleted or force-pushed, every change needs a pull request, and the `pytest` check from GitHub Actions must pass before a merge.
 
 **Reproducible checks.** [`tests/test_auth.py`](tests/test_auth.py) and [`tests/test_accounts.py`](tests/test_accounts.py), run with `pytest`. Every rejected case also checks that the stored data is unchanged.
 
@@ -768,7 +768,7 @@ Checked by [`tests/test_seo.py`](tests/test_seo.py) (23 tests). The PNG is used 
 - **Rework the README.** **Done:** contents list at the top, current stage and milestone status brought up to date, consistent names for the Railway service, complete references, broken section links fixed, and the use of AI tools throughout the project declared ([References and acknowledgements](#4-references-and-acknowledgements)).
 - **Presentation video:** not recorded yet; planned for Wednesday 16.12.
 
-**Questions for the coaching on 7.12**
+**Questions for the coaching on 7.12** — all seven were discussed at the coaching.
 
 - **Team size:** we are two, not the expected four. Is that accepted, and does it change what you expect from the scope?
 - **Contributions:** is the responsibilities table detailed enough to judge individual contributions?
