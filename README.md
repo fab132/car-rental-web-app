@@ -4,7 +4,7 @@
 
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** Milestone 4, submission readiness. The coaching on 7 December asked for extras for a top grade, which are done (see the outcome under [Progress and questions for coaching](#progress-and-questions-for-coaching)). Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 248 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration, 23 search engine optimisation and logo), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** Milestone 4, submission readiness. The coaching on 7 December asked for extras for a top grade, which are done (see the outcome under [Progress and questions for coaching](#progress-and-questions-for-coaching)). Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 251 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration, 23 search engine optimisation and logo, 3 README checks), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
 
 **Contents**
 
@@ -19,6 +19,7 @@
   - [Business rules and possible operations](#business-rules-and-possible-operations)
   - [Inspiration from existing apps or APIs — optional](#inspiration-from-existing-apps-or-apis--optional)
   - [Current workflow and progress](#current-workflow-and-progress)
+  - [Screenshots of the running app](#screenshots-of-the-running-app)
   - [Trace one API operation and one interaction](#trace-one-api-operation-and-one-interaction)
   - [Run the current version](#run-the-current-version)
   - [Deployment on Railway](#deployment-on-railway)
@@ -325,6 +326,27 @@ Form posts answer with a `303` redirect to the updated page (post/redirect/get),
 | Incomplete | Nina reaches her status page from the public start page (*Check rental status*), not from a link in her confirmation as in the design. Marco has no customer search. Undoing a wrong *Ready* (`ready -> requested`) is only possible through the API |
 | Planned | No further features before submission. Done since this table was first written: deployment on Railway (30.11, see [Deployment on Railway](#deployment-on-railway)) and the status lookup with the last name (rule 9) |
 
+### Screenshots of the running app
+
+The finished screens, taken on 11.12.2026: the sign-in page from the [live site on Railway](#deployment-on-railway), the others from a local copy with the [example data](#domain-concepts-and-example-data), signed in as `admin` (who sees every menu entry). They follow the same rental through the three workflows, R-106 for Lena Graf, so they can be compared with the [sketches](#screens-and-navigation) above. Click a screenshot to see it full size.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/screenshots/1-login.jpg"><img src="docs/screenshots/1-login.jpg" alt="Staff sign-in page with the CityCar logo, passkey button and password form"></a><br><sub><b>Sign in</b> (<code>/login</code>) — passkey through Pocket ID or password; public and optimised for search engines</sub></td>
+<td width="50%" valign="top"><a href="docs/screenshots/2-new-rental.jpg"><img src="docs/screenshots/2-new-rental.jpg" alt="New rental form for Lena Graf with dates, category and the free compact cars"></a><br><sub><b>Workflow 1 · Marco</b> — New rental: customer, dates and category, then only the cars free for that period</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="docs/screenshots/3-rental-created.jpg"><img src="docs/screenshots/3-rental-created.jpg" alt="Confirmation that rental R-106 was created for Lena Graf with status Requested"></a><br><sub><b>Workflow 1 · Marco</b> — confirmation with the rental number; the rental goes to the yard queue as <i>Requested</i></sub></td>
+<td width="50%" valign="top"><a href="docs/screenshots/4-yard-queue.jpg"><img src="docs/screenshots/4-yard-queue.jpg" alt="Yard queue listing the requested rentals R-105 and R-106 with parking spots"></a><br><sub><b>Workflow 2 · Luca</b> — Yard queue with parking spot and status</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="docs/screenshots/5-rental-detail.jpg"><img src="docs/screenshots/5-rental-detail.jpg" alt="Rental R-106 details for the yard: car, parking spot B12, customer and the Mark ready button"></a><br><sub><b>Workflow 2 · Luca</b> — where the car is parked, then <i>Mark ready</i></sub></td>
+<td width="50%" valign="top"><a href="docs/screenshots/6-overview.jpg"><img src="docs/screenshots/6-overview.jpg" alt="Overview of all rentals with status badges, Hand over and Cancel buttons"></a><br><sub><b>Marco</b> — Overview: rentals that are ready are highlighted with <i>Hand over</i>; <i>Cancel</i> until handover (rule 10)</sub></td>
+</tr>
+</table>
+
+<p><a href="docs/screenshots/7-customer-status.jpg"><img src="docs/screenshots/7-customer-status.jpg" alt="Customer status page on a phone showing rental R-104 as Ready" width="300"></a><br><sub><b>Workflow 3 · Nina</b> — status page on her phone after entering R-104 and her last name (rule 9)</sub></p>
+
 ### Trace one API operation and one interaction
 
 #### API operation: create a rental
@@ -378,7 +400,7 @@ The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed int
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (248 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
+| Tests, in a second terminal with the environment activated | `pytest` (251 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -469,7 +491,7 @@ Open `http://localhost:8000/docs`, select **Authorize** and sign in with the `ad
 
 6. **Not found — 404.** `GET /rentals/{rental_number}` → Try it out → `rental_number: R-999` → Execute. Expect `404`.
 
-7. **Run tests.** In the terminal: `pytest` — all tests should pass (248 on 11.12).
+7. **Run tests.** In the terminal: `pytest` — all tests should pass (251 on 11.12).
 
 Checked on 9 November 2026 on a freshly seeded database, by sending the demo requests with `curl` and reading the stored rentals back through the API. All 63 tests passed the same day.
 
@@ -748,7 +770,7 @@ Checked by [`tests/test_seo.py`](tests/test_seo.py) (23 tests). The PNG is used 
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Complete. Coaching 16.11: ahead of the timeline; status page to ask for the last name as well (done, rule 9); deployment platform discussed briefly. Operations needing access protection identified and protected in Milestone 4. |
-| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; after the coaching on 7.12: [search engine optimisation](#search-engine-optimisation) of the login page and a logo; 248 tests | In progress towards submission. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12), coaching on 7.12 held and its extras done (search engine optimisation, logo). Next: record the presentation video (planned for 16.12) and link it here |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; after the coaching on 7.12: [search engine optimisation](#search-engine-optimisation) of the login page and a logo; screenshots of the running app; 251 tests | In progress towards submission. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12), coaching on 7.12 held and its extras done (search engine optimisation, logo). Next: record the presentation video (planned for 16.12) and link it here |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 
