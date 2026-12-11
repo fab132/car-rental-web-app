@@ -16,7 +16,8 @@ a{color:var(--cc-navy-2);}
 .cc-bar{background:var(--cc-navy); color:#fff;}
 .cc-bar .inner{display:flex; align-items:center; gap:1rem; padding:.55rem 1rem; max-width:1024px; margin:0 auto; flex-wrap:wrap;}
 .cc-logo{display:flex; align-items:center; gap:.55rem; color:#fff; text-decoration:none; font-weight:700; font-size:1.05rem;}
-.cc-logo .mark{width:34px;height:34px;border-radius:9px;background:var(--cc-yellow);color:var(--cc-navy);display:grid;place-items:center;font-weight:800;font-size:.9rem;}
+/* not .mark: Bootstrap uses that class for highlighted text */
+.cc-logo-img{width:34px;height:34px;display:block;}
 .cc-tabs{display:flex; gap:.25rem; margin-left:auto; flex-wrap:wrap;}
 .cc-tabs a{color:#C9D3E6; text-decoration:none; padding:.55rem .8rem; border-bottom:3px solid transparent; font-weight:500;}
 .cc-tabs a:hover{color:#fff;}
@@ -29,6 +30,7 @@ a{color:var(--cc-navy-2);}
 /* layout */
 .cc-main{max-width:1024px; margin:0 auto; padding:1.75rem 1rem 2rem;}
 .cc-narrow{max-width:560px;}
+.cc-centred{margin-left:auto; margin-right:auto;}
 .cc-phone{max-width:420px; margin:0 auto; min-height:100vh; background:var(--cc-surface); box-shadow:0 0 0 1px var(--cc-line);}
 .cc-phone .cc-main{padding:1.5rem 1.1rem 2rem;}
 .cc-panel{background:var(--cc-surface); border:1px solid var(--cc-line); border-radius:10px; padding:1.25rem;}

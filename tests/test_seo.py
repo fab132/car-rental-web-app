@@ -141,3 +141,22 @@ def test_apple_touch_icon_uses_the_png(anon):
 def test_readme_shows_the_logo():
     readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     assert '<img src="app/static/img/logo.svg"' in readme.splitlines()[0] + readme.splitlines()[1]
+
+
+# ---- one logo everywhere ----
+
+@pytest.mark.parametrize("path", ["/", "/login", "/status"])
+def test_top_bar_shows_the_logo_instead_of_the_text_badge(anon, path):
+    page = anon.get(path).text
+    # Decorative next to the brand name, so empty alt text (WCAG 1.1.1).
+    assert '<img src="/static/img/logo.svg" alt="" class="cc-logo-img" width="34" height="34">' in page
+    assert '<span class="mark">CC</span>' not in page
+
+
+def test_login_panel_is_centred(anon):
+    assert '<div class="cc-panel cc-narrow cc-centred">' in anon.get("/login").text
+
+
+def test_centred_panel_style_exists():
+    css = (PROJECT_ROOT / "app" / "static" / "css" / "styles.css").read_text(encoding="utf-8")
+    assert ".cc-centred{margin-left:auto; margin-right:auto;}" in css

@@ -18,7 +18,7 @@
 <body>
 <header class="cc-bar">
   <div class="inner">
-    <a class="cc-logo" href="/"><span class="mark">CC</span>CityCar</a>
+    <a class="cc-logo" href="/"><img src="/static/img/logo.svg" alt="" class="cc-logo-img" width="34" height="34">CityCar</a>
     <nav class="cc-tabs" aria-label="Main">
       <a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>Home</a>
       {% if user and user.can("rentals:create") %}
