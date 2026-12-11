@@ -142,3 +142,40 @@ def test_empty_fields_and_successful_lookups_do_not_count(anon):
         assert "Rental R-104" in _check(anon, "R-104", "Keller").text   # e.g. pressing Refresh
     _fail(anon, 4)
     assert "Rental R-104" in _check(anon, "R-104", "Keller").text
+
+
+# ---- input length (security test 11.12: unbounded fields filled the attempt counter's memory) ----
+
+TOO_LONG = "Check the rental number and last name; one of them is too long."
+
+
+@pytest.mark.parametrize("rental_number, last_name", [
+    ("R-" + "1" * 19, "Keller"),   # 21 characters, the form allows 20
+    ("R-104", "K" * 81),           # the form allows 80
+    ("R-104", "A" * 900_000),      # just under the server's form-field limit
+])
+def test_too_long_input_is_refused_with_a_message(anon, rental_number, last_name):
+    response = _check(anon, rental_number, last_name)
+    assert response.status_code == 400
+    assert TOO_LONG in response.text
+    assert "Ready" not in response.text
+
+
+def test_too_long_input_is_not_kept_in_the_attempt_counter(anon):
+    for i in range(10):
+        _check(anon, f"R-{i}", "A" * 100_000)
+    counted = anon.app.state.status_limiter._attempts.failures
+    assert counted == {}
+
+
+def test_too_long_input_is_shortened_when_shown_again(anon):
+    page = _check(anon, "R-104", "K" * 5000).text
+    assert "K" * 81 not in page
+
+
+def test_longest_allowed_input_still_works(anon):
+    response = _check(anon, "R-104", "Keller")
+    assert response.status_code == 200
+    response = _check(anon, "R-" + "1" * 18, "K" * 80)  # 20 and 80 characters
+    assert response.status_code == 200
+    assert NOT_FOUND in response.text
