@@ -1,10 +1,38 @@
 {% extends "base.html" %}
 {% set active = "login" %}
 {% block title %}Staff sign in{% endblock %}
-{% block meta %}<meta name="description" content="Sign-in for CityCar Rental staff at the service desk and in the yard.">{% endblock %}
+{#- SEO (lecture 09): the login page is the public entry point for staff, so it
+    may be indexed with a canonical address (without ?next=), keywords, a
+    preview card for links shared in chat apps, and structured data. #}
+{% set page_title = "Staff sign in — CityCar Rental" %}
+{% set page_description = "Sign in to CityCar Rental, the car rental branch app for the service desk and the yard. Use a passkey or your staff password to manage rentals and the yard queue." %}
+{% set page_url = absolute_url(request, "/login") %}
+{% set logo_url = absolute_url(request, "/static/img/logo.svg") %}
+{% block meta %}
+  <meta name="description" content="{{ page_description }}">
+  <meta name="keywords" content="CityCar Rental, car rental, rent a car, staff login, staff sign in, passkey, service desk, yard queue, rental status">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{ page_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CityCar Rental">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:url" content="{{ page_url }}">
+  <meta property="og:image" content="{{ logo_url }}">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">{{ {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": page_title,
+    "description": page_description,
+    "url": page_url,
+    "publisher": {"@type": "Organization", "name": "CityCar Rental", "logo": logo_url},
+  } | tojson }}</script>
+{% endblock %}
 {% block content %}
 <div class="cc-panel cc-narrow">
-  <h1>Staff sign in</h1>
+  <img src="/static/img/logo.svg" alt="CityCar Rental logo" class="cc-login-logo" width="56" height="56">
+  <h1>CityCar Rental staff sign in</h1>
 
   {% if error %}
   <div class="cc-error my-3" role="alert">{{ error }}</div>

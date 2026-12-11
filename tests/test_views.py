@@ -192,7 +192,7 @@ def test_empty_login_shows_message(anon):
 def test_public_pages_have_a_description(anon, path):
     page = anon.get(path).text
     assert '<meta name="description" content="' in page
-    assert 'name="robots"' not in page
+    assert "noindex" not in page
 
 
 @pytest.mark.parametrize("path", ["/overview", "/queue", "/new-rental"])
