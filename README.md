@@ -4,7 +4,34 @@
 
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 243 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration, 18 search engine optimisation), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** Milestone 4, submission readiness. The coaching on 7 December asked for extras for a top grade, which are done (see the outcome under [Progress and questions for coaching](#progress-and-questions-for-coaching)). Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 243 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration, 18 search engine optimisation), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+
+**Contents**
+
+- [Project overview](#project-overview)
+  - [Team and responsibilities](#team-and-responsibilities)
+- [1. Analysis](#1-analysis)
+  - [Scenario, users and goals](#scenario-users-and-goals)
+  - [User stories and first workflow](#user-stories-and-first-workflow)
+- [2. Design](#2-design)
+  - [Screens and navigation](#screens-and-navigation)
+  - [Domain concepts and example data](#domain-concepts-and-example-data)
+  - [Business rules and possible operations](#business-rules-and-possible-operations)
+  - [Inspiration from existing apps or APIs — optional](#inspiration-from-existing-apps-or-apis--optional)
+  - [Current workflow and progress](#current-workflow-and-progress)
+  - [Trace one API operation and one interaction](#trace-one-api-operation-and-one-interaction)
+  - [Run the current version](#run-the-current-version)
+  - [Deployment on Railway](#deployment-on-railway)
+  - [Record what you checked](#record-what-you-checked)
+  - [API contract and architecture](#api-contract-and-architecture)
+  - [Security and access](#security-and-access)
+  - [Search engine optimisation](#search-engine-optimisation)
+  - [Known limitations](#known-limitations)
+- [3. Project management](#3-project-management)
+  - [Decisions, open questions and next steps](#decisions-open-questions-and-next-steps)
+  - [Progress and questions for coaching](#progress-and-questions-for-coaching)
+  - [Milestone progress](#milestone-progress)
+- [4. References and acknowledgements](#4-references-and-acknowledgements)
 
 ## Project overview
 
@@ -344,7 +371,7 @@ python scripts/create_user.py luca yard
 uvicorn app.main:app --reload --env-file .env # keep this running
 ```
 
-The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed into the script and stored only as hashes; they are never in the repository. Passkey sign-in is optional locally: see [Passkeys with Pocket ID](#passkeys-with-pocket-id).
+The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed into the script and stored only as hashes; they are never in the repository. Passkey sign-in is optional locally: see *Passkeys with Pocket ID* under [Security and access](#security-and-access).
 
 | What | Where |
 |---|---|
@@ -485,7 +512,7 @@ flowchart LR
     staff["Staff browser<br/>Marco · desk, Luca · yard"]
     client["API client<br/>Swagger /docs, Postman"]
 
-    subgraph app["CityCar app · one FastAPI process · Railway service citycar"]
+    subgraph app["CityCar app · one FastAPI process · Railway service car-rental-web-app"]
         direction TB
         pages["Pages<br/>routers/views.py + Jinja2 templates"]
         signin["Sign-in<br/>routers/auth.py"]
@@ -514,7 +541,7 @@ flowchart LR
 
 | Part | Where it runs | Responsibility |
 |---|---|---|
-| CityCar app | One process: `uvicorn` locally, the `citycar` service on Railway | Pages, sign-in, API, access checks, business rules and data access. Layers divide the code, not the servers (lecture 09, slides 10–11) |
+| CityCar app | One process: `uvicorn` locally, the `car-rental-web-app` service on Railway | Pages, sign-in, API, access checks, business rules and data access. Layers divide the code, not the servers (lecture 09, slides 10–11) |
 | SQLite file | On disk next to the app: `data/` locally, the `/data` volume on Railway | Cars, customers, rentals and staff accounts; survives restarts and redeploys |
 | Pocket ID | A separate service: Docker locally (optional), the `pocket-id` service on Railway | Proves who a staff member is with a passkey. CityCar still decides what that person may do |
 
@@ -719,7 +746,7 @@ Checked by [`tests/test_seo.py`](tests/test_seo.py) (18 tests). The PNG is used 
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Complete. Coaching 16.11: ahead of the timeline; status page to ask for the last name as well (done, rule 9); deployment platform discussed briefly. Operations needing access protection identified and protected in Milestone 4. |
-| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; after the coaching on 7.12: [search engine optimisation](#search-engine-optimisation) of the login page and a logo; 243 tests | In progress for the coaching on 7.12. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12). Next: the coaching questions below, then record the presentation |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; after the coaching on 7.12: [search engine optimisation](#search-engine-optimisation) of the login page and a logo; 243 tests | In progress towards submission. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12), coaching on 7.12 held and its extras done (search engine optimisation, logo). Next: record the answers to the coaching questions below, then record the presentation |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 
@@ -730,6 +757,10 @@ Contributions are described per person in the responsibilities table and in the 
 - **Inter** (with a system sans-serif fallback) — typeface used in the sketches and prototype.
 - **FastAPI** — the backend framework since Milestone 2, following the HS26 Python/FastAPI teaching path.
 - **Uvicorn**, **Jinja2**, **SQLAlchemy 2.0**, **SQLite** and **pytest** — application server, templates, persistence and tests; versions in [`requirements.txt`](requirements.txt).
+- **[Pocket ID](https://pocket-id.org)** — self-hosted OpenID Connect provider for passkey sign-in, used unchanged as a separate service.
+- **Authlib** (OpenID Connect with PKCE), **PyJWT** (signing the app's tokens) and **pwdlib** with Argon2 (password hashes) — see [Security and access](#security-and-access).
+- **[Railway](https://railway.com)** with Railpack — hosting of the app and Pocket ID; **GitHub Actions** — test run on every push.
+- **[schema.org](https://schema.org)**, the **[Open Graph protocol](https://ogp.me)** and the **[Sitemaps protocol](https://www.sitemaps.org)** — formats used for [search engine optimisation](#search-engine-optimisation); **rsvg-convert** (librsvg) made the PNG logo from the SVG.
 - Course material: exercise 1 (workflow tables), exercise 2 (sketches) and exercise 3 (clickable prototype) from the design sessions. The bar-ordering scenario used in class was replaced with our own car-rental scenario; we kept its structure of a workflow table with numbered alternatives.
 - Template lineage: the earlier [Pizzeria Reference Project](https://github.com/FHNW-INT/Pizzeria_Reference_Project) organised documentation around analysis, design, implementation, execution and project management. This README follows the HS26 template that updates that structure; the Pizzeria project's Java/Spring and hosted Budibase instructions do not apply here.
 
