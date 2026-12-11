@@ -446,6 +446,7 @@ In Codespaces, run the same commands and open port 8000 from the **Ports** tab, 
    - Pocket ID shows the client secret **only once**, right after creating it. If it was not copied, add a new secret under *Credentials* and delete the old one.
    - A user's email starts as **unverified** (this Pocket ID sends no emails), and CityCar refuses unverified emails. An admin marks the email as verified under *Users → Edit*.
 5. Put issuer, client ID and secret into CityCar's variables and deploy. The passkey button appears only when all three are set.
+6. **Harden Pocket ID** (*Administration → Application Configuration*): switch off *Enable Self-Account Editing*, so nobody can change their own email to another staff member's (added 11.12 after the [security test](#security-and-access)). Open sign-ups stay off.
 
 **Checked on the live site (30.11)**, following the hosting annex (09A, A8):
 
