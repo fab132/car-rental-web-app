@@ -446,6 +446,7 @@ In Codespaces, run the same commands and open port 8000 from the **Ports** tab, 
    - Pocket ID shows the client secret **only once**, right after creating it. If it was not copied, add a new secret under *Credentials* and delete the old one.
    - A user's email starts as **unverified** (this Pocket ID sends no emails), and CityCar refuses unverified emails. An admin marks the email as verified under *Users → Edit*.
 5. Put issuer, client ID and secret into CityCar's variables and deploy. The passkey button appears only when all three are set.
+6. **Harden Pocket ID** (*Administration → Application Configuration*): switch off *Enable Self-Account Editing*, so nobody can change their own email to another staff member's (added 11.12 after the [security test](#security-and-access)). Open sign-ups stay off.
 
 **Checked on the live site (30.11)**, following the hosting annex (09A, A8):
 
@@ -696,9 +697,9 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 | Code | `bandit` on `app/` and `scripts/`; review of sign-in, tokens, CSRF and queries | No issues (one false alarm: the token type name `at+jwt`) |
 | Attacks on a local copy | Every route without sign-in; unsigned, wrongly signed and malformed tokens; 9 open-redirect tricks on `?next=`; script payloads in forms and addresses | All refused or escaped |
 | Live site | Headers, TLS, HTTP to HTTPS, hidden files (`.env`, `.git`, database), path tricks on `/static/`, HTTP methods, CORS, cookie flags | All as intended; TLS 1.0 and 1.1 refused |
-| Pocket ID | Setup page, public configuration | Setup closed, open sign-ups off |
+| Pocket ID | Setup page, public configuration | Setup closed, open sign-ups off, self-account editing off |
 
-One finding was fixed: the status page fields had no length limit on the server, and every failed lookup kept the number and name in memory for the attempt count, so about 1000 requests of 900 KB could hold around 450 MB and stop the app. Input over the form's own limits (20 and 80 characters) is now refused before it is counted. Recommended in Pocket ID: switch off *Allow own account edit*, because CityCar matches staff by their verified email and staff do not need to change it themselves.
+One finding was fixed: the status page fields had no length limit on the server, and every failed lookup kept the number and name in memory for the attempt count, so about 1000 requests of 900 KB could hold around 450 MB and stop the app. Input over the form's own limits (20 and 80 characters) is now refused before it is counted. In Pocket ID, *Enable Self-Account Editing* was switched off (11.12, Application Configuration), so staff cannot change their own email address there: CityCar matches staff by their verified email, and staff do not need to change it themselves. Its public configuration now shows `allowOwnAccountEdit: false`.
 
 ### Search engine optimisation
 
