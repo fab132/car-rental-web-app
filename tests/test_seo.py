@@ -62,7 +62,10 @@ def test_login_page_has_a_social_preview_card(anon):
     assert '<meta property="og:type" content="website">' in page
     assert '<meta property="og:site_name" content="CityCar Rental">' in page
     assert '<meta property="og:title" content="Staff sign in — CityCar Rental">' in page
-    assert f'<meta property="og:image" content="{BASE}/static/img/logo.svg">' in page
+    assert f'<meta property="og:image" content="{BASE}/static/img/logo.png">' in page
+    assert '<meta property="og:image:width" content="512">' in page
+    assert '<meta property="og:image:height" content="512">' in page
+    assert '<meta property="og:image:alt" content="CityCar Rental logo">' in page
     assert '<meta name="twitter:card" content="summary">' in page
 
 
@@ -71,7 +74,7 @@ def test_login_page_has_structured_data(anon):
     assert data["@type"] == "WebPage"
     assert data["url"] == f"{BASE}/login"
     assert data["publisher"]["name"] == "CityCar Rental"
-    assert data["publisher"]["logo"] == f"{BASE}/static/img/logo.svg"
+    assert data["publisher"]["logo"] == f"{BASE}/static/img/logo.png"
 
 
 def test_login_page_shows_the_logo_with_alt_text(anon):
@@ -113,6 +116,26 @@ def test_logo_is_served_as_svg(anon):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
     assert ">CityCar Rental</title>" in response.text
+
+
+def test_logo_png_is_a_512_pixel_square():
+    # Social networks and schema.org logos need a bitmap; many ignore SVG.
+    path = PROJECT_ROOT / "app" / "static" / "img" / "logo.png"
+    header = path.read_bytes()[:24]
+    assert header[:8] == b"\x89PNG\r\n\x1a\n"
+    width = int.from_bytes(header[16:20], "big")
+    height = int.from_bytes(header[20:24], "big")
+    assert (width, height) == (512, 512)
+
+
+def test_logo_png_is_served(anon):
+    response = anon.get("/static/img/logo.png")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+
+
+def test_apple_touch_icon_uses_the_png(anon):
+    assert '<link rel="apple-touch-icon" href="/static/img/logo.png">' in anon.get("/login").text
 
 
 def test_readme_shows_the_logo():
