@@ -80,3 +80,4 @@ a.cc-row:hover{border-color:var(--cc-navy-2);}
 .screen{display:none;} .screen.active{display:block;}
 @media (max-width:640px){ .cc-tabs{margin-left:0; width:100%;} .cc-tabs a{padding:.45rem .55rem;} .cc-row{flex-wrap:wrap;} .cc-row .end{margin-left:0; width:100%; justify-content:space-between;} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+.cc-login-logo{display:block; margin:0 auto 1rem;}

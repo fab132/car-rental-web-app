@@ -16,7 +16,7 @@ from app.auth import LoginRequired, PageForbidden
 from app.errors import ConflictError, NotFoundError
 from app.headers import add_security_headers
 from app.rate_limit import LoginLimiter, status_limiter
-from app.routers import auth, cars, customers, rentals, views
+from app.routers import auth, cars, customers, rentals, seo, views
 from app.settings import STATIC_DIR, get_auth_settings
 from app.templating import render
 
@@ -73,6 +73,7 @@ def page_forbidden(request: Request, exc: PageForbidden):
 
 
 app.include_router(views.router)
+app.include_router(seo.router)
 app.include_router(auth.pages)
 app.include_router(auth.api)
 app.include_router(cars.router)
