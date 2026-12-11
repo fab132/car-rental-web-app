@@ -316,6 +316,11 @@ def rental_created(
 # lookup is a POST, so neither value ends up in the address bar or the history.
 STATUS_NOT_FOUND = ("No rental matches this rental number and last name. "
                     "Check your confirmation.")
+STATUS_TOO_LONG = "Check the rental number and last name; one of them is too long."
+# The same limits as the maxlength of the form fields (status.html). Longer
+# input is refused before the attempt count, so it never fills that memory.
+MAX_RENTAL_NUMBER_LENGTH = 20
+MAX_LAST_NAME_LENGTH = 80
 STATUS_TOO_MANY = ("Too many attempts with this rental number or last name. "
                    "Wait 15 minutes and try again, or ask at the service desk.")
 
@@ -354,6 +359,12 @@ def status_post(
     limiter: LoginLimiter = Depends(get_status_limiter),
 ):
     form = {"rental_number": rental_number.strip().upper(), "last_name": last_name.strip()}
+    if (len(form["rental_number"]) > MAX_RENTAL_NUMBER_LENGTH
+            or len(form["last_name"]) > MAX_LAST_NAME_LENGTH):
+        shortened = {"rental_number": form["rental_number"][:MAX_RENTAL_NUMBER_LENGTH],
+                     "last_name": form["last_name"][:MAX_LAST_NAME_LENGTH]}
+        return render(request, "status.html", {**shortened, "error": STATUS_TOO_LONG},
+                      status_code=400)
     if not form["rental_number"]:
         return _render(request, "status.html", {
             **form, "error_field": "rental_number",
