@@ -7,7 +7,8 @@
 {% set page_title = "Staff sign in — CityCar Rental" %}
 {% set page_description = "Sign in to CityCar Rental, the car rental branch app for the service desk and the yard. Use a passkey or your staff password to manage rentals and the yard queue." %}
 {% set page_url = absolute_url(request, "/login") %}
-{% set logo_url = absolute_url(request, "/static/img/logo.svg") %}
+{#- PNG, not SVG: preview cards and schema.org logos need a bitmap. #}
+{% set logo_url = absolute_url(request, "/static/img/logo.png") %}
 {% block meta %}
   <meta name="description" content="{{ page_description }}">
   <meta name="keywords" content="CityCar Rental, car rental, rent a car, staff login, staff sign in, passkey, service desk, yard queue, rental status">
@@ -19,6 +20,9 @@
   <meta property="og:description" content="{{ page_description }}">
   <meta property="og:url" content="{{ page_url }}">
   <meta property="og:image" content="{{ logo_url }}">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="CityCar Rental logo">
   <meta name="twitter:card" content="summary">
   <script type="application/ld+json">{{ {
     "@context": "https://schema.org",

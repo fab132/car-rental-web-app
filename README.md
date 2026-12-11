@@ -4,7 +4,34 @@
 
 # CityCar Rental — car-rental-web-app
 
-**Current stage:** preparing the submission-readiness coaching on 7 December. Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 240 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration, 15 search engine optimisation), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+**Current stage:** Milestone 4, submission readiness. The coaching on 7 December asked for extras for a top grade, which are done (see the outcome under [Progress and questions for coaching](#progress-and-questions-for-coaching)). Staff sign in with a passkey through Pocket ID or with a password; every staff screen and API route checks the role's permission (see [Security and access](#security-and-access)). 243 tests (36 API, 38 workflow screens, 22 customer status page, 20 cancellation, 1 concurrency, 60 sign-in and access checks, 21 hardening, 12 API contract, 12 identity, id and error-page checks, 3 deployment configuration, 18 search engine optimisation), run by GitHub Actions on every push. Live on Railway since 30.11: <https://car-rental-web-app-production-1a5178a8.up.railway.app> (see [Deployment on Railway](#deployment-on-railway)). This README is the living project document; milestones are added to it rather than to separate files.
+
+**Contents**
+
+- [Project overview](#project-overview)
+  - [Team and responsibilities](#team-and-responsibilities)
+- [1. Analysis](#1-analysis)
+  - [Scenario, users and goals](#scenario-users-and-goals)
+  - [User stories and first workflow](#user-stories-and-first-workflow)
+- [2. Design](#2-design)
+  - [Screens and navigation](#screens-and-navigation)
+  - [Domain concepts and example data](#domain-concepts-and-example-data)
+  - [Business rules and possible operations](#business-rules-and-possible-operations)
+  - [Inspiration from existing apps or APIs — optional](#inspiration-from-existing-apps-or-apis--optional)
+  - [Current workflow and progress](#current-workflow-and-progress)
+  - [Trace one API operation and one interaction](#trace-one-api-operation-and-one-interaction)
+  - [Run the current version](#run-the-current-version)
+  - [Deployment on Railway](#deployment-on-railway)
+  - [Record what you checked](#record-what-you-checked)
+  - [API contract and architecture](#api-contract-and-architecture)
+  - [Security and access](#security-and-access)
+  - [Search engine optimisation](#search-engine-optimisation)
+  - [Known limitations](#known-limitations)
+- [3. Project management](#3-project-management)
+  - [Decisions, open questions and next steps](#decisions-open-questions-and-next-steps)
+  - [Progress and questions for coaching](#progress-and-questions-for-coaching)
+  - [Milestone progress](#milestone-progress)
+- [4. References and acknowledgements](#4-references-and-acknowledgements)
 
 ## Project overview
 
@@ -277,9 +304,9 @@ Following the coaching feedback, the first implementation step was an admin API 
 
 Form posts answer with a `303` redirect to the updated page (post/redirect/get), so a browser refresh does not repeat the action. When a service rejects an action (409 or 404 in the API), the screen shows the message as a banner or form error instead of the API's JSON body; invalid form input is shown next to the form instead of a 422.
 
-**Tools used.** The running application is custom code: FastAPI routes, Jinja2 templates, the service layer and SQLAlchemy with SQLite. It uses no low-code or no-code platform. The templates load the Bootstrap 5 CSS toolkit from a CDN and our own `app/static/css/styles.css`, and contain no custom JavaScript. Bootstrap Studio, a visual editor, was used only for the clickable prototype in `docs/prototype/`.
+**Tools used.** The running application is custom code: FastAPI routes, Jinja2 templates, the service layer and SQLAlchemy with SQLite. It uses no low-code or no-code platform. The code was written with the help of the AI coding assistant Claude Code (see [Use of AI tools](#4-references-and-acknowledgements)). The templates load the Bootstrap 5 CSS toolkit from a CDN and our own `app/static/css/styles.css`, and contain no custom JavaScript. Bootstrap Studio, a visual editor, was used only for the clickable prototype in `docs/prototype/`.
 
-**External components and what is our own work.** Passkey sign-in uses [Pocket ID](https://pocket-id.org), an open-source, self-hosted OpenID Connect provider, unchanged, as a separate service (locally with [`docker-compose.pocketid.yml`](docker-compose.pocketid.yml), on Railway from Railway's Pocket ID template). Pocket ID stores the passkeys and confirms *who* someone is; it holds no CityCar data. The only setup it needs is one OIDC client with CityCar's callback URL and the staff members' emails (see [Security and access](#security-and-access)); there is nothing to export. Libraries do the standard parts: Authlib (OpenID Connect with PKCE), PyJWT (signing tokens), pwdlib (Argon2 password hashes). **Our own work** is everything that decides *what someone may do*: the roles and permissions, mapping a confirmed email to a local account, the app's own token and cookie, the CSRF check, the failed-sign-in limit, the response headers, the access checks on every screen and route, and the tests for all of these. The browser sends ordinary HTML forms to the FastAPI view routes, which call the service classes directly in the same process and return finished HTML, so template routes and API routes share one set of business rules and one database.
+**External components and what is our own work.** Passkey sign-in uses [Pocket ID](https://pocket-id.org), an open-source, self-hosted OpenID Connect provider, unchanged, as a separate service (locally with [`docker-compose.pocketid.yml`](docker-compose.pocketid.yml), on Railway from Railway's Pocket ID template). Pocket ID stores the passkeys and confirms *who* someone is; it holds no CityCar data. The only setup it needs is one OIDC client with CityCar's callback URL and the staff members' emails (see [Security and access](#security-and-access)); there is nothing to export. Libraries do the standard parts: Authlib (OpenID Connect with PKCE), PyJWT (signing tokens), pwdlib (Argon2 password hashes). **What we built ourselves (with Claude Code, see [References](#4-references-and-acknowledgements)), rather than taking from Pocket ID or a library,** is everything that decides *what someone may do*: the roles and permissions, mapping a confirmed email to a local account, the app's own token and cookie, the CSRF check, the failed-sign-in limit, the response headers, the access checks on every screen and route, and the tests for all of these. The browser sends ordinary HTML forms to the FastAPI view routes, which call the service classes directly in the same process and return finished HTML, so template routes and API routes share one set of business rules and one database.
 
 **What changed from the sketches or after the backend coaching**
 
@@ -344,14 +371,14 @@ python scripts/create_user.py luca yard
 uvicorn app.main:app --reload --env-file .env # keep this running
 ```
 
-The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed into the script and stored only as hashes; they are never in the repository. Passkey sign-in is optional locally: see [Passkeys with Pocket ID](#passkeys-with-pocket-id).
+The app refuses to start without `CARRENTAL_SECRET_KEY`. Passwords are typed into the script and stored only as hashes; they are never in the repository. Passkey sign-in is optional locally: see *Passkeys with Pocket ID* under [Security and access](#security-and-access).
 
 | What | Where |
 |---|---|
 | Start page and staff sign-in (browser entry point) | `http://localhost:8000` |
 | Customer status page (public) | `http://localhost:8000/status` |
 | API documentation (Swagger UI) | `http://localhost:8000/docs`, then **Authorize** with a staff username and password |
-| Tests, in a second terminal with the environment activated | `pytest` (240 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
+| Tests, in a second terminal with the environment activated | `pytest` (243 tests; no `.env` needed). GitHub Actions runs the same tests on every push ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) |
 
 In Codespaces, run the same commands and open port 8000 from the **Ports** tab, adding `/docs` for the API. The pages load Bootstrap and the Inter font from the internet, so without a connection they work but lose most of their styling.
 
@@ -442,7 +469,7 @@ Open `http://localhost:8000/docs`, select **Authorize** and sign in with the `ad
 
 6. **Not found — 404.** `GET /rentals/{rental_number}` → Try it out → `rental_number: R-999` → Execute. Expect `404`.
 
-7. **Run tests.** In the terminal: `pytest` — all tests should pass (240 on 11.12).
+7. **Run tests.** In the terminal: `pytest` — all tests should pass (243 on 11.12).
 
 Checked on 9 November 2026 on a freshly seeded database, by sending the demo requests with `curl` and reading the stored rentals back through the API. All 63 tests passed the same day.
 
@@ -485,7 +512,7 @@ flowchart LR
     staff["Staff browser<br/>Marco · desk, Luca · yard"]
     client["API client<br/>Swagger /docs, Postman"]
 
-    subgraph app["CityCar app · one FastAPI process · Railway service citycar"]
+    subgraph app["CityCar app · one FastAPI process · Railway service car-rental-web-app"]
         direction TB
         pages["Pages<br/>routers/views.py + Jinja2 templates"]
         signin["Sign-in<br/>routers/auth.py"]
@@ -514,7 +541,7 @@ flowchart LR
 
 | Part | Where it runs | Responsibility |
 |---|---|---|
-| CityCar app | One process: `uvicorn` locally, the `citycar` service on Railway | Pages, sign-in, API, access checks, business rules and data access. Layers divide the code, not the servers (lecture 09, slides 10–11) |
+| CityCar app | One process: `uvicorn` locally, the `car-rental-web-app` service on Railway | Pages, sign-in, API, access checks, business rules and data access. Layers divide the code, not the servers (lecture 09, slides 10–11) |
 | SQLite file | On disk next to the app: `data/` locally, the `/data` volume on Railway | Cars, customers, rentals and staff accounts; survives restarts and redeploys |
 | Pocket ID | A separate service: Docker locally (optional), the `pocket-id` service on Railway | Proves who a staff member is with a passkey. CityCar still decides what that person may do |
 
@@ -646,12 +673,12 @@ Added after the coaching on 7.12. The **login page** (`/login`) is the public en
 | Title and heading with brand and purpose: "Staff sign in — CityCar Rental", `<h1>` "CityCar Rental staff sign in" | [`login.html`](app/templates/login.html) | The title is the link text in search results; the heading tells crawlers what the page is about |
 | `description` and `keywords` meta tags (CityCar Rental, car rental, staff login, passkey, service desk, yard queue …) | [`login.html`](app/templates/login.html) | The description is the snippet under the result |
 | `robots: index, follow` and a canonical link without `?next=` | [`login.html`](app/templates/login.html), `absolute_url` in [`app/templating.py`](app/templating.py) | Every redirect to `/login?next=/queue` etc. counts as the same page, not as many duplicates. Uses `CARRENTAL_PUBLIC_URL` on Railway so the address is `https` |
-| Open Graph and Twitter card tags (title, description, address, logo) | [`login.html`](app/templates/login.html) | A link pasted into a chat app shows a preview card |
-| Structured data (schema.org `WebPage` with `Organization` publisher and logo) as JSON-LD | [`login.html`](app/templates/login.html) | Search engines read the page type and the brand directly. It is a data block, not a script, so the no-scripts Content-Security-Policy still holds |
+| Open Graph and Twitter card tags (title, description, address, 512 × 512 PNG logo with size and alt text) | [`login.html`](app/templates/login.html) | A link pasted into a chat app shows a preview card |
+| Structured data (schema.org `WebPage` with `Organization` publisher and PNG logo) as JSON-LD | [`login.html`](app/templates/login.html) | Search engines read the page type and the brand directly. It is a data block, not a script, so the no-scripts Content-Security-Policy still holds |
 | `/robots.txt` allows `/`, `/login`, `/status` and disallows staff screens, `/status/R-…`, the API and `/docs`; `/sitemap.xml` lists the three public pages | [`app/routers/seo.py`](app/routers/seo.py) | Crawlers find the public pages and skip the private ones |
-| Logo ([`app/static/img/logo.svg`](app/static/img/logo.svg)) on the login page with alt text, as favicon on every page, and at the top of this README | [`base.html`](app/templates/base.html), [`base_phone.html`](app/templates/base_phone.html) | Brand recognition in the browser tab, search results and on GitHub |
+| Logo as SVG ([`logo.svg`](app/static/img/logo.svg)) on the login page with alt text, as favicon on every page and at the top of this README; as 512 × 512 PNG ([`logo.png`](app/static/img/logo.png), made with `rsvg-convert -w 512 -h 512 logo.svg -o logo.png`) for preview cards, structured data and the iPhone home-screen icon | [`base.html`](app/templates/base.html), [`base_phone.html`](app/templates/base_phone.html) | Brand recognition in the browser tab, search results and on GitHub |
 
-Checked by [`tests/test_seo.py`](tests/test_seo.py) (15 tests). Limitation: some social networks do not show SVG preview images; a PNG version of the logo would be needed for those.
+Checked by [`tests/test_seo.py`](tests/test_seo.py) (18 tests). The PNG is used wherever SVG is not reliably supported (many social networks and schema.org logos need a bitmap); the SVG stays the source, so after changing it the PNG is regenerated with the command above.
 
 ### Known limitations
 
@@ -700,7 +727,9 @@ Checked by [`tests/test_seo.py`](tests/test_seo.py) (15 tests). Limitation: some
 
 **Outcome of the coaching on 7.12**
 
-- For a top grade, add extras: search engine optimisation of the login page and a logo on the README. **Done:** [Search engine optimisation](#search-engine-optimisation).
+- **Search engine optimisation** of the login page, with a logo on the README, as an extra for a top grade. **Done:** [Search engine optimisation](#search-engine-optimisation).
+- **Rework the README.** **Done:** contents list at the top, current stage and milestone status brought up to date, consistent names for the Railway service, complete references, broken section links fixed, and the use of AI tools throughout the project declared ([References and acknowledgements](#4-references-and-acknowledgements)).
+- **Presentation video:** not recorded yet; planned for Wednesday 16.12.
 
 **Questions for the coaching on 7.12**
 
@@ -719,7 +748,7 @@ Checked by [`tests/test_seo.py`](tests/test_seo.py) (15 tests). Limitation: some
 | 1 — Design draft | Three workflows with alternatives ([`docs/exercise1-workflows.docx`](docs/exercise1-workflows.docx)), sketches for all three plus shared navigation, embedded as images in section 2 ([`docs/sketches/`](docs/sketches/)), a 17-page clickable prototype, [published live](https://fab132.github.io/car-rental-web-app/prototype/) ([`docs/prototype/`](docs/prototype/)), consistent example JSON ([`data/examples/`](data/examples/)) and the proposed operations above | Complete. After coaching (05.10, Devid Montecchiari): no design changes required. Agreed implementation roadmap: (1) first admin perspective with CRUD operations, e.g. JSON-based db; (2) then move to in-memory/ORM; (3) then add the other blocks based on class. Milestone 2 implements step 1. |
 | 2 — Contract and available implementation | Admin CRUD API for cars, customers and rentals, now backed by SQLite via SQLAlchemy 2.0 ([`app/`](app/)), business rules in a service layer, 36 pytest tests ([`tests/`](tests/)), seed script ([`scripts/seed.py`](scripts/seed.py)), generated OpenAPI at `/docs` | M2 complete (JSON → SQLite, coaching 26.10). API contract and all tests unchanged. Milestone 3 builds on this API and service layer. |
 | 3 — Integration (workflow screens) | Jinja2 templates for all three workflows ([`app/templates/`](app/templates/)), HTML routes in [`app/routers/views.py`](app/routers/views.py), CityCar CSS served as static files; customer status page with phone layout; 26 screen tests ([`tests/test_views.py`](tests/test_views.py)) | Complete. Coaching 16.11: ahead of the timeline; status page to ask for the last name as well (done, rule 9); deployment platform discussed briefly. Operations needing access protection identified and protected in Milestone 4. |
-| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; after the coaching on 7.12: [search engine optimisation](#search-engine-optimisation) of the login page and a logo; 240 tests | In progress for the coaching on 7.12. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12). Next: the coaching questions below, then record the presentation |
+| 4 — Submission readiness | Sign-in with passkeys (Pocket ID) or password, app-issued JWT, role permissions on every staff screen and API route, CSRF tokens on forms ([`app/auth.py`](app/auth.py), [`app/security.py`](app/security.py)); 60 access tests; data model, status and architecture diagrams; GitHub Actions test run on every push; `GET /auth/me`; staff screens checked at phone width (390 px: everything fits, the menu wraps to two lines); hardening after comparing with the course's Station Bar example (failed-sign-in limit, security headers, stricter tokens, 15-character passwords); committed OpenAPI contract with a drift test, `Location` headers, operation ids, one error shape; pinned [`requirements-lock.txt`](requirements-lock.txt); Railway configuration ([`railpack.json`](railpack.json)) and [deployment steps](#deployment-on-railway); after review (30.11, PRs #3 to #5): passkey sign-in requires a verified email, attempt limit on the customer status page, cancelling a rental (rule 10) and rental numbers never reused; after the coaching on 7.12: [search engine optimisation](#search-engine-optimisation) of the login page and a logo; 243 tests | In progress towards submission. Done since: Railway deployment with Pocket ID checked end to end (30.11), coaching outcome of 16.11 recorded in the Milestone 3 row, fresh-clone setup reproduced from this README (01.12), coaching on 7.12 held and its extras done (search engine optimisation, logo). Next: record the presentation video (planned for 16.12) and link it here |
 
 Contributions are described per person in the responsibilities table and in the decisions above; commit counts are not a measure of individual effort.
 
@@ -730,8 +759,14 @@ Contributions are described per person in the responsibilities table and in the 
 - **Inter** (with a system sans-serif fallback) — typeface used in the sketches and prototype.
 - **FastAPI** — the backend framework since Milestone 2, following the HS26 Python/FastAPI teaching path.
 - **Uvicorn**, **Jinja2**, **SQLAlchemy 2.0**, **SQLite** and **pytest** — application server, templates, persistence and tests; versions in [`requirements.txt`](requirements.txt).
+- **[Pocket ID](https://pocket-id.org)** — self-hosted OpenID Connect provider for passkey sign-in, used unchanged as a separate service.
+- **Authlib** (OpenID Connect with PKCE), **PyJWT** (signing the app's tokens) and **pwdlib** with Argon2 (password hashes) — see [Security and access](#security-and-access).
+- **[Railway](https://railway.com)** with Railpack — hosting of the app and Pocket ID; **GitHub Actions** — test run on every push.
+- **[schema.org](https://schema.org)**, the **[Open Graph protocol](https://ogp.me)** and the **[Sitemaps protocol](https://www.sitemaps.org)** — formats used for [search engine optimisation](#search-engine-optimisation); **rsvg-convert** (librsvg) made the PNG logo from the SVG.
 - Course material: exercise 1 (workflow tables), exercise 2 (sketches) and exercise 3 (clickable prototype) from the design sessions. The bar-ordering scenario used in class was replaced with our own car-rental scenario; we kept its structure of a workflow table with numbered alternatives.
 - Template lineage: the earlier [Pizzeria Reference Project](https://github.com/FHNW-INT/Pizzeria_Reference_Project) organised documentation around analysis, design, implementation, execution and project management. This README follows the HS26 template that updates that structure; the Pizzeria project's Java/Spring and hosted Budibase instructions do not apply here.
+
+**Use of AI tools.** We used **[Claude Code](https://claude.com/claude-code)** (Anthropic), an AI coding assistant in the terminal, throughout the whole project, from Milestone 1 to submission: for the application code, the tests, the documentation in this README and the supporting files. The most recent example is the work after the coaching on 7.12: the search engine optimisation of the login page ([`app/routers/seo.py`](app/routers/seo.py), [`app/templates/login.html`](app/templates/login.html)), the logo ([`logo.svg`](app/static/img/logo.svg), [`logo.png`](app/static/img/logo.png)), the tests in [`tests/test_seo.py`](tests/test_seo.py) and the rework of this README. We directed the work, reviewed the changes before merging them and ran the full test suite, which also runs on every push. We are responsible for all content in this repository and can explain every part of it.
 
 No credentials or personal data are stored in this repository; all names, licence numbers and plates in the example data are invented.
 
