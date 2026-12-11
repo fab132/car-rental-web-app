@@ -696,9 +696,9 @@ Also checked by hand against a running server (30.11): visitor redirect, `401` w
 | Code | `bandit` on `app/` and `scripts/`; review of sign-in, tokens, CSRF and queries | No issues (one false alarm: the token type name `at+jwt`) |
 | Attacks on a local copy | Every route without sign-in; unsigned, wrongly signed and malformed tokens; 9 open-redirect tricks on `?next=`; script payloads in forms and addresses | All refused or escaped |
 | Live site | Headers, TLS, HTTP to HTTPS, hidden files (`.env`, `.git`, database), path tricks on `/static/`, HTTP methods, CORS, cookie flags | All as intended; TLS 1.0 and 1.1 refused |
-| Pocket ID | Setup page, public configuration | Setup closed, open sign-ups off |
+| Pocket ID | Setup page, public configuration | Setup closed, open sign-ups off, self-account editing off |
 
-One finding was fixed: the status page fields had no length limit on the server, and every failed lookup kept the number and name in memory for the attempt count, so about 1000 requests of 900 KB could hold around 450 MB and stop the app. Input over the form's own limits (20 and 80 characters) is now refused before it is counted. Recommended in Pocket ID: switch off *Allow own account edit*, because CityCar matches staff by their verified email and staff do not need to change it themselves.
+One finding was fixed: the status page fields had no length limit on the server, and every failed lookup kept the number and name in memory for the attempt count, so about 1000 requests of 900 KB could hold around 450 MB and stop the app. Input over the form's own limits (20 and 80 characters) is now refused before it is counted. In Pocket ID, *Enable Self-Account Editing* was switched off (11.12, Application Configuration), so staff cannot change their own email address there: CityCar matches staff by their verified email, and staff do not need to change it themselves. Its public configuration now shows `allowOwnAccountEdit: false`.
 
 ### Search engine optimisation
 
